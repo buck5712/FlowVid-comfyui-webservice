@@ -1,0 +1,15 @@
+# Ignore ComfyUI core and data
+ComfyUI/
+models/
+input/
+output/
+temp/
+user/
+
+# Ignore Python env
+venv/
+__pycache__/
+
+# Keep these
+!ComfyUI/custom_nodes/.gitkeep
+

@@ -1,0 +1,54 @@
+version: '3.8'
+
+services:
+  comfyui-dev:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    container_name: comfyui-dev
+    ports:
+      - "8188:8188"
+    volumes:
+      - .:/root
+    environment:
+      - CLI_ARGS=--listen 0.0.0.0
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    restart: unless-stopped
+    networks:
+      - comfyui_network
+
+  comfyui-nightly:
+    build:
+      context: .
+      dockerfile: Dockerfile.nightly
+    container_name: comfyui-nightly
+    ports:
+      - "8189:8188"
+    volumes:
+      - .:/root
+    environment:
+      - CLI_ARGS=--listen 0.0.0.0
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    restart: unless-stopped
+    networks:
+      - comfyui_network
+
+networks:
+  comfyui_network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 192.168.100.0/24
+          gateway: 192.168.100.1

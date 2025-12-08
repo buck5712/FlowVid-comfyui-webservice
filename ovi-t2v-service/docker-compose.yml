@@ -1,0 +1,39 @@
+version: '3.8'
+
+services:
+  ovi-t2v-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ovi-t2v-service
+    ports:
+      - "8097:8096"
+    volumes:
+      # 挂载 ComfyUI input 目录（用于文件上传）
+      - ../comfyui_data/ComfyUI/input:/app/comfyui_input:rw
+      # 挂载 ComfyUI output 目录（用于读取结果）
+      - ../comfyui_data/ComfyUI/output:/app/comfyui_output:ro
+    environment:
+      # 使用 container 名称访问 ComfyUI（在同一网络中，用于API调用）
+      - COMFYUI_URL=http://comfyui-nightly:8188
+      # 外部访问URL（给前端浏览器使用）
+      - COMFYUI_PUBLIC_URL=http://192.168.7.212:8189
+      - COMFYUI_WS_URL=ws://comfyui-nightly:8188/ws
+      - API_HOST=0.0.0.0
+      - API_PORT=8096
+      - DEBUG=false
+      - LOG_LEVEL=INFO
+      # ComfyUI 目录路径（container 内的挂载路径）
+      - COMFYUI_INPUT_DIR=/app/comfyui_input
+      - COMFYUI_OUTPUT_DIR=/app/comfyui_output
+    networks:
+      - comfyui_network
+    restart: unless-stopped
+    # 注意：comfyui-nightly 在另一個 docker-compose 項目中
+    # 通過共享網絡連接，不需要 depends_on
+
+networks:
+  comfyui_network:
+    external: true
+    name: comfyui_data_comfyui_network
+

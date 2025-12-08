@@ -1,0 +1,16 @@
+{
+  "1": {
+    "inputs": {
+      "text": "A beautiful scene"
+    },
+    "class_type": "CLIPTextEncode",
+    "_meta": {
+      "title": "CLIP Text Encode (Prompt)"
+    }
+  },
+  "note": "This is a placeholder workflow template. Replace with your actual ComfyUI workflow JSON exported from the ComfyUI interface."
+}
+
+
+
+

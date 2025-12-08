@@ -1,0 +1,90 @@
+FROM nvidia/cuda:12.4.1-cudnn-devel-ubuntu22.04
+
+# 设置环境变量
+ENV DEBIAN_FRONTEND=noninteractive
+ENV PYTHONUNBUFFERED=1
+
+# 安装 Python 3.11 和基础工具，包含完整的编译工具链
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    python3.11 \
+    python3-pip \
+    python3.11-dev \
+    git \
+    wget \
+    curl \
+    libgl1 \
+    libglib2.0-0 \
+    build-essential \
+    ninja-build \
+    ccache \
+    ffmpeg \
+    && rm -rf /var/lib/apt/lists/*
+
+# 设置 Python 3.11 为默认
+RUN update-alternatives --install /usr/bin/python3 python3 /usr/bin/python3.11 1 && \
+    update-alternatives --install /usr/bin/python python /usr/bin/python3.11 1
+
+# 升级 pip 并创建软链接
+RUN pip3 install --upgrade pip && \
+    ln -sf /usr/bin/pip3 /usr/bin/pip
+
+# 安装 PyTorch 稳定版 2.5.1 (CUDA 12.4 版本)
+RUN pip install --no-cache-dir \
+    torch \
+    torchvision \
+    torchaudio \
+    --index-url https://download.pytorch.org/whl/cu124
+
+# 安装 ComfyUI 常用依赖 (提前安装，避免每次启动都安装)
+RUN pip install --no-cache-dir \
+    comfyui-frontend-package \
+    comfyui-embedded-docs \
+    alembic \
+    pydantic-settings \
+    torchsde \
+    einops \
+    transformers>=4.28.1 \
+    safetensors>=0.3.0 \
+    aiohttp \
+    pyyaml \
+    Pillow \
+    scipy \
+    tqdm \
+    psutil \
+    kornia>=0.7.1 \
+    spandrel \
+    av \
+    soundfile \
+    opencv-python
+
+# 安装额外的套件
+RUN pip install --no-cache-dir pyloudnorm
+
+# 安装 ComfyUI-Manager 的依赖
+RUN pip install --no-cache-dir \
+    GitPython \
+    toml \
+    rich \
+    typer \
+    PyGithub \
+    matrix-nio \
+    chardet \
+    uv
+
+# 设置 GPU 架构 (A100 的计算能力是 8.0)
+ENV TORCH_CUDA_ARCH_LIST="8.0"
+
+# 安装 sageattention (需要编译 CUDA 代码)
+RUN pip install --no-cache-dir --no-build-isolation sageattention
+
+# 验证 PyTorch 安装
+RUN python3 -c "import torch; import torchaudio; print(f'PyTorch version: {torch.__version__}'); print(f'torchaudio version: {torchaudio.__version__}'); print(f'CUDA available: {torch.cuda.is_available()}')"
+
+# 设置工作目录 (将被宿主机挂载覆盖)
+WORKDIR /root/ComfyUI
+
+# 暴露端口
+EXPOSE 8188
+
+# 启动命令 (使用挂载的 ComfyUI)
+CMD ["python3", "main.py", "--listen", "0.0.0.0"]
