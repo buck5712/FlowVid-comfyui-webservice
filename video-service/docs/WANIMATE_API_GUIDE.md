@@ -169,23 +169,23 @@ curl http://localhost:8096/api/result/{task_id}
 /root/ComfyUI/input/
 
 # 主机路径（根据您的挂载配置）
-/home/buck.hsu@SUNSYS/comfyui_data/ComfyUI/input/
+/home/buck.hsu@SUNSYS/comfyui/comfyui-engine/ComfyUI/input/
 ```
 
 ### 示例：上传文件
 
 ```bash
 # 复制图像到 input 目录
-cp my_image.png /home/buck.hsu@SUNSYS/comfyui_data/ComfyUI/input/
+cp my_image.png /home/buck.hsu@SUNSYS/comfyui/comfyui-engine/ComfyUI/input/
 
 # 复制视频到 input 目录
-cp my_video.mp4 /home/buck.hsu@SUNSYS/comfyui_data/ComfyUI/input/
+cp my_video.mp4 /home/buck.hsu@SUNSYS/comfyui/comfyui-engine/ComfyUI/input/
 ```
 
 ### 查看已有文件
 
 ```bash
-ls /home/buck.hsu@SUNSYS/comfyui_data/ComfyUI/input/
+ls /home/buck.hsu@SUNSYS/comfyui/comfyui-engine/ComfyUI/input/
 ```
 
 ---

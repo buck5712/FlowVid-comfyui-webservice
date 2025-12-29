@@ -24,8 +24,8 @@ class Settings(BaseSettings):
     max_file_size: int = 524288000  # 500MB
     
     # ComfyUI Directories (can be overridden by environment variables)
-    comfyui_input_dir: str = "/home/buck.hsu@SUNSYS/comfyui_data/ComfyUI/input"
-    comfyui_output_dir: str = "/home/buck.hsu@SUNSYS/comfyui_data/ComfyUI/output"
+    comfyui_input_dir: str = "/home/buck.hsu@SUNSYS/comfyui/comfyui-engine/ComfyUI/input"
+    comfyui_output_dir: str = "/home/buck.hsu@SUNSYS/comfyui/comfyui-engine/ComfyUI/output"
     
     # CORS
     allowed_origins: str = "http://localhost:8097,http://localhost:3000,http://localhost:8094"

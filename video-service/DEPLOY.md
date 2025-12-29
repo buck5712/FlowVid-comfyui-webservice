@@ -143,8 +143,8 @@ docker-compose up -d
 
 ### Volume 掛載
 
-- `/home/buck.hsu@SUNSYS/comfyui_data/ComfyUI/input` → `/app/comfyui_input`
-- `/home/buck.hsu@SUNSYS/comfyui_data/ComfyUI/output` → `/app/comfyui_output`
+- `/home/buck.hsu@SUNSYS/comfyui/comfyui-engine/ComfyUI/input` → `/app/comfyui_input`
+- `/home/buck.hsu@SUNSYS/comfyui/comfyui-engine/ComfyUI/output` → `/app/comfyui_output`
 
 ---
 
@@ -173,7 +173,7 @@ kill <PID>
 docker ps | grep comfyui-nightly
 
 # 確認網絡連接
-docker network inspect comfyui_data_comfyui_network
+docker network inspect comfyui-engine_comfyui_network
 
 # 測試從 container 內連接
 docker exec comfyui-video-service curl http://comfyui-nightly:8188/system_stats
@@ -186,7 +186,7 @@ docker exec comfyui-video-service curl http://comfyui-nightly:8188/system_stats
 **解決**:
 ```bash
 # 確認目錄存在
-ls -la /home/buck.hsu@SUNSYS/comfyui_data/ComfyUI/input
+ls -la /home/buck.hsu@SUNSYS/comfyui/comfyui-engine/ComfyUI/input
 
 # 確認掛載正確
 docker exec comfyui-video-service ls -la /app/comfyui_input
@@ -197,7 +197,7 @@ docker exec comfyui-video-service ls -la /app/comfyui_input
 ## 📝 注意事項
 
 1. **停止現有服務**: 啟動 container 前必須停止現有的 Python 進程
-2. **網絡配置**: Container 使用 `comfyui_data_comfyui_network` 網絡與 ComfyUI 通信
+2. **網絡配置**: Container 使用 `comfyui-engine_comfyui_network` 網絡與 ComfyUI 通信
 3. **文件權限**: 確保掛載的目錄有適當的讀寫權限
 4. **日誌查看**: 使用 `docker-compose logs` 查看詳細日誌
 

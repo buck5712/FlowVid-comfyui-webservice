@@ -23,7 +23,7 @@
 
 ```bash
 # 1. 启动 ComfyUI（已有）
-cd /home/buck.hsu@SUNSYS/comfyui_data
+cd /home/buck.hsu@SUNSYS/comfyui/comfyui-engine
 docker compose up -d comfyui-nightly
 
 # 2. 安装 Python 依赖

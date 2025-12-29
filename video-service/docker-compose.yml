@@ -10,9 +10,9 @@ services:
       - "8097:8097"
     volumes:
       # 挂载 ComfyUI input 目录（用于文件上传）
-      - /home/buck.hsu@SUNSYS/comfyui_data/ComfyUI/input:/app/comfyui_input:rw
+      - /home/buck.hsu@SUNSYS/comfyui/comfyui-engine/ComfyUI/input:/app/comfyui_input:rw
       # 挂载 ComfyUI output 目录（用于读取结果）
-      - /home/buck.hsu@SUNSYS/comfyui_data/ComfyUI/output:/app/comfyui_output:ro
+      - /home/buck.hsu@SUNSYS/comfyui/comfyui-engine/ComfyUI/output:/app/comfyui_output:ro
       # 開發掛載: 程式碼即時更新
       - ./backend:/app/backend
       - ./frontend:/app/frontend
@@ -81,4 +81,4 @@ services:
 networks:
   comfyui_network:
     external: true
-    name: comfyui_data_comfyui_network
+    name: comfyui-engine_comfyui_network
