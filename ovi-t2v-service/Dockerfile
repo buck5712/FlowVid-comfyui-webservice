@@ -24,10 +24,10 @@ ENV PYTHONUNBUFFERED=1
 ENV PYTHONPATH=/app
 
 # 暴露端口
-EXPOSE 8096
+EXPOSE 8097
 
-# 启动命令
-CMD ["python", "-m", "uvicorn", "backend.app.main_simple:app", "--host", "0.0.0.0", "--port", "8096"]
+# 启动命令 (使用環境變數 API_PORT，預設 8097)
+CMD ["sh", "-c", "python -m uvicorn backend.app.main_simple:app --host 0.0.0.0 --port ${API_PORT:-8097}"]
 
 
 

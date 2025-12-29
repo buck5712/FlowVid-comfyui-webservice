@@ -1,39 +1,84 @@
 version: '3.8'
 
 services:
-  ovi-t2v-service:
+  comfyui-video-service-ovi:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: ovi-t2v-service
+    container_name: comfyui-video-service-ovi
     ports:
-      - "8097:8096"
+      - "8097:8097"
     volumes:
       # 挂载 ComfyUI input 目录（用于文件上传）
-      - ../comfyui_data/ComfyUI/input:/app/comfyui_input:rw
+      - /home/buck.hsu@SUNSYS/comfyui_data/ComfyUI/input:/app/comfyui_input:rw
       # 挂载 ComfyUI output 目录（用于读取结果）
-      - ../comfyui_data/ComfyUI/output:/app/comfyui_output:ro
+      - /home/buck.hsu@SUNSYS/comfyui_data/ComfyUI/output:/app/comfyui_output:ro
+      # 開發掛載: 程式碼即時更新
+      - ./backend:/app/backend
+      - ./frontend:/app/frontend
     environment:
-      # 使用 container 名称访问 ComfyUI（在同一网络中，用于API调用）
+      # 使用 comfyui-nightly container (port 8188) - 與 8096 相同環境
       - COMFYUI_URL=http://comfyui-nightly:8188
       # 外部访问URL（给前端浏览器使用）
       - COMFYUI_PUBLIC_URL=http://192.168.7.212:8189
       - COMFYUI_WS_URL=ws://comfyui-nightly:8188/ws
       - API_HOST=0.0.0.0
-      - API_PORT=8096
+      - API_PORT=8097
       - DEBUG=false
       - LOG_LEVEL=INFO
       # ComfyUI 目录路径（container 内的挂载路径）
       - COMFYUI_INPUT_DIR=/app/comfyui_input
       - COMFYUI_OUTPUT_DIR=/app/comfyui_output
+      # Database Config
+      - DATABASE_URL=postgresql://ovi_user:ovi_password@ovi-postgres:5432/ovi_db
+      # Keycloak Config
+      - KEYCLOAK_URL=http://ovi-keycloak:8080
+      - KEYCLOAK_REALM=ovi-realm
+      - KEYCLOAK_CLIENT_ID=ovi-backend
+    networks:
+      - comfyui_network
+    depends_on:
+      - ovi-postgres
+      - ovi-keycloak
+    restart: unless-stopped
+
+  ovi-postgres:
+    image: postgres:15
+    container_name: ovi-postgres
+    ports:
+      - "5433:5432"  # Host:Container
+    environment:
+      - POSTGRES_USER=ovi_user
+      - POSTGRES_PASSWORD=ovi_password
+      - POSTGRES_DB=ovi_db
+    volumes:
+      - ./postgres_data:/var/lib/postgresql/data
     networks:
       - comfyui_network
     restart: unless-stopped
-    # 注意：comfyui-nightly 在另一個 docker-compose 項目中
-    # 通過共享網絡連接，不需要 depends_on
+
+  ovi-keycloak:
+    image: quay.io/keycloak/keycloak:24.0
+    container_name: ovi-keycloak
+    ports:
+      - "8084:8080"  # Host:Container
+    environment:
+      - KEYCLOAK_ADMIN=admin
+      - KEYCLOAK_ADMIN_PASSWORD=admin
+      # Proxy Configuration
+      - KC_PROXY=edge
+      - KC_HOSTNAME_STRICT=false
+      - KC_HOSTNAME_URL=https://keycloak.owgps.net
+      - KC_HOSTNAME_ADMIN_URL=https://keycloak.owgps.net
+      - KC_HTTP_ENABLED=true
+    command: start-dev
+    volumes:
+      - ./keycloak_data:/opt/keycloak/data
+    networks:
+      - comfyui_network
+    restart: unless-stopped
 
 networks:
   comfyui_network:
     external: true
     name: comfyui_data_comfyui_network
-

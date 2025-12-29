@@ -167,32 +167,81 @@ class ComfyUIClient:
                 task_info = history[prompt_id]
                 outputs = task_info.get("outputs", {})
                 
-                # 只提取节点 67 的视频文件（Wanimate 主输出）
+                # 自動搜尋所有節點的視頻輸出（支援多種 workflow）
                 videos = []
-                target_node = "67"  # 节点 67: Wanimate 主输出
+                # 常見的視頻輸出節點 ID (優先級順序)
+                target_nodes = ["67", "88", "37", "54", "69"]  # 67: Wan Animate, 88: Ovi, 其他: 備用
                 
-                if target_node in outputs:
-                    node_output = outputs[target_node]
-                    
-                    if "gifs" in node_output:
-                        for gif in node_output["gifs"]:
-                            videos.append({
-                                "filename": gif["filename"],
-                                "subfolder": gif.get("subfolder", ""),
-                                "type": gif.get("type", "output"),
-                                "format": "gif"
-                            })
-                    if "images" in node_output:
-                        for img in node_output["images"]:
-                            if img["filename"].endswith(('.mp4', '.avi', '.mov')):
+                # 首先嘗試已知的目標節點
+                found_in_target = False
+                for target_node in target_nodes:
+                    if target_node in outputs:
+                        node_output = outputs[target_node]
+                        logger.info(f"Checking node {target_node}, keys: {list(node_output.keys())}")
+                        
+                        # VHS_VideoCombine 輸出在 "gifs" 鍵中（即使是 mp4）
+                        output_files = []
+                        if "gifs" in node_output:
+                            output_files.extend(node_output["gifs"])
+                        if "videos" in node_output:
+                            output_files.extend(node_output["videos"])
+                        
+                        if output_files:
+                            found_in_target = True
+                            for item in output_files:
+                                filename = item.get("filename", "")
+                                actual_format = "video"
+                                if filename.endswith('.mp4'):
+                                    actual_format = "mp4"
+                                elif filename.endswith('.gif'):
+                                    actual_format = "gif"
+                                elif filename.endswith(('.avi', '.mov', '.webm')):
+                                    actual_format = "video"
+                                
                                 videos.append({
-                                    "filename": img["filename"],
-                                    "subfolder": img.get("subfolder", ""),
-                                    "type": img.get("type", "output"),
-                                    "format": "video"
+                                    "filename": filename,
+                                    "subfolder": item.get("subfolder", ""),
+                                    "type": item.get("type", "output"),
+                                    "format": actual_format
                                 })
+                            
+                            # 也檢查 images（以防萬一）
+                            if "images" in node_output:
+                                for img in node_output["images"]:
+                                    if img["filename"].endswith(('.mp4', '.avi', '.mov', '.webm')):
+                                        videos.append({
+                                            "filename": img["filename"],
+                                            "subfolder": img.get("subfolder", ""),
+                                            "type": img.get("type", "output"),
+                                            "format": "video"
+                                        })
+                            
+                            logger.info(f"Extracted {len(videos)} video(s) from node {target_node}")
+                            break  # 找到就停止搜尋
                 
-                logger.info(f"Extracted {len(videos)} video(s) from node {target_node}")
+                # 如果目標節點都沒有，搜尋所有節點
+                if not found_in_target:
+                    logger.warning(f"Target nodes not found, searching all nodes...")
+                    for node_id, node_output in outputs.items():
+                        if isinstance(node_output, dict):
+                            output_files = []
+                            if "gifs" in node_output:
+                                output_files.extend(node_output["gifs"])
+                            if "videos" in node_output:
+                                output_files.extend(node_output["videos"])
+                            
+                            for item in output_files:
+                                filename = item.get("filename", "")
+                                if filename.endswith(('.mp4', '.avi', '.mov', '.webm', '.gif')):
+                                    videos.append({
+                                        "filename": filename,
+                                        "subfolder": item.get("subfolder", ""),
+                                        "type": item.get("type", "output"),
+                                        "format": "video"
+                                    })
+                    
+                    if videos:
+                        logger.info(f"Extracted {len(videos)} video(s) from fallback search")
                 
                 return {
                     "success": True,

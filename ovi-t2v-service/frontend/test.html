@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -260,40 +260,40 @@
                         style="padding: 10px;"
                     >
                     <div style="background: #e7f3ff; border-left: 4px solid #2196F3; padding: 12px; margin-top: 10px; border-radius: 4px;">
-                        <div style="font-weight: 600; color: #1976D2; margin-bottom: 8px;">📐 Recommended Size & Processing Info</div>
+                        <div style="font-weight: 600; color: #1976D2; margin-bottom: 8px;">📐 建議尺寸與處理說明</div>
                         <div style="color: #555; font-size: 0.9rem; line-height: 1.6;">
                             <div style="margin-bottom: 6px;">
-                                <strong>Recommended Size:</strong> 480 × 832 pixels (9:16 ratio)
+                                <strong>建議尺寸：</strong>480 × 832 像素（9:16 比例）
                             </div>
                             <div style="margin-bottom: 6px;">
-                                <strong>Processing Method:</strong>
+                                <strong>處理方式：</strong>
                                 <ul style="margin: 6px 0 0 20px; padding: 0;">
-                                    <li>✅ <strong>Same ratio (9:16):</strong> Scales directly to 480×832, no cropping</li>
-                                    <li>⚠️ <strong>Different ratio:</strong> Scales while maintaining ratio, then <strong>center crops</strong> to 480×832</li>
-                                    <li>📏 Final output size is fixed at 480×832</li>
+                                    <li>✅ <strong>比例相同（9:16）：</strong>直接縮放到 480×832，不會裁切</li>
+                                    <li>⚠️ <strong>比例不同：</strong>先縮放保持比例，然後從<strong>中心裁切</strong>到 480×832</li>
+                                    <li>📏 最終輸出尺寸固定為 480×832</li>
                                 </ul>
                             </div>
                             <div style="margin-top: 10px; padding: 10px; background: #fff; border-radius: 6px; border: 1px solid #2196F3;">
-                                <div style="font-weight: 600; color: #1976D2; margin-bottom: 6px;">✂️ Online Crop Tool</div>
+                                <div style="font-weight: 600; color: #1976D2; margin-bottom: 6px;">✂️ 線上裁切工具</div>
                                 <div style="font-size: 0.85rem; color: #555; margin-bottom: 8px;">
-                                    Need to pre-crop your image? Use this free online tool:
+                                    需要預先裁切圖片？可以使用免費的線上工具：
                                 </div>
                                 <a href="https://www.birme.net/?target_width=480&target_height=832" 
                                    target="_blank" 
                                    rel="noopener noreferrer"
                                    style="display: inline-block; background: linear-gradient(135deg, #2196F3 0%, #1976D2 100%); color: white; padding: 8px 16px; border-radius: 6px; text-decoration: none; font-weight: 600; font-size: 0.9rem; transition: transform 0.2s, box-shadow 0.2s;">
-                                    🔗 Birme Online Crop Tool (480×832)
+                                    🔗 Birme 線上裁切工具（480×832）
                                 </a>
                                 <div style="margin-top: 6px; font-size: 0.8rem; color: #666;">
-                                    💡 Click to open new window, upload image, set to 480×832, select "center crop"
+                                    💡 點擊開啟新視窗，上傳圖片後設定為 480×832，選擇「中心裁切」即可
                                 </div>
                             </div>
                             <div style="margin-top: 8px; font-size: 0.85rem; color: #666;">
-                                💡 <strong>Tip:</strong> Using 9:16 ratio images avoids cropping for best results
+                                💡 <strong>提示：</strong>使用 9:16 比例的圖片可避免裁切，獲得最佳效果
                             </div>
                         </div>
                     </div>
-                    <small style="color: #666; display: block; margin-top: 8px;">Supported formats: jpg, png, webp and other image formats</small>
+                    <small style="color: #666; display: block; margin-top: 8px;">支援格式：jpg, png, webp 等圖片格式</small>
                     <div id="image_preview" style="margin-top: 10px;"></div>
                 </div>
                 
@@ -412,7 +412,7 @@
         let statusCheckInterval = null;
         let queueUpdateInterval = null;
         
-        // localStorage management
+        // localStorage 管理
         function saveTaskToHistory(taskId) {
             const history = getTaskHistory();
             if (!history.includes(taskId)) {
@@ -631,16 +631,16 @@
                     videoEl.loop = true;
                     videoEl.src = video.url;
                     
-                    // Dynamically set size based on video orientation
+                    // 根據影片方向動態設置尺寸
                     videoEl.addEventListener('loadedmetadata', function() {
                         const isPortrait = videoEl.videoHeight > videoEl.videoWidth;
                         if (isPortrait) {
-                            // Portrait: use half of viewport height
+                            // 直向：使用高度的一半
                             videoEl.classList.add('portrait');
                             videoEl.style.height = '50vh';
                             videoEl.style.width = 'auto';
                         } else {
-                            // Landscape: use half of viewport width
+                            // 橫向：使用寬度的一半
                             videoEl.classList.add('landscape');
                             videoEl.style.width = '50vw';
                             videoEl.style.height = 'auto';
