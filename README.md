@@ -215,13 +215,6 @@ alembic upgrade head
 
 ## 📜 版本歷史
 
-- **2024-12-29**: 重構目錄結構，移除 animate-dance-service，整合為統一服務
-- **2024-12-08**: 新增 OVI 支援、資料庫、認證系統
-- **2024-11-xx**: 初始 Monorepo 建立
-
----
-
-## 📄 授權
-
-MIT License
-
+- **2025-12-29**: 重構目錄結構，移除 animate-dance-service，整合為統一服務
+- **2025-12-08**: 新增 OVI 支援、資料庫、認證系統
+- **2025-11-xx**: 初始 Monorepo 建立
