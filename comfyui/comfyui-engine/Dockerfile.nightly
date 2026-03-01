@@ -1,0 +1,130 @@
+FROM nvidia/cuda:12.4.1-cudnn-devel-ubuntu22.04
+
+# 设置环境变量
+ENV DEBIAN_FRONTEND=noninteractive
+ENV PYTHONUNBUFFERED=1
+
+# 安装基础工具和 Python 3.12 编译依赖
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    git \
+    wget \
+    curl \
+    libgl1 \
+    libglib2.0-0 \
+    build-essential \
+    ninja-build \
+    ccache \
+    ffmpeg \
+    zlib1g-dev \
+    libncurses5-dev \
+    libgdbm-dev \
+    libnss3-dev \
+    libssl-dev \
+    libreadline-dev \
+    libffi-dev \
+    libsqlite3-dev \
+    libbz2-dev \
+    liblzma-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+# 編譯安裝 Python 3.12.9
+RUN cd /tmp && \
+    wget https://www.python.org/ftp/python/3.12.9/Python-3.12.9.tgz && \
+    tar -xzf Python-3.12.9.tgz && \
+    cd Python-3.12.9 && \
+    ./configure --enable-optimizations --with-ssl --prefix=/usr/local/python3.12 && \
+    make -j$(nproc) && \
+    make altinstall && \
+    cd /tmp && rm -rf Python-3.12.9* && \
+    ln -sf /usr/local/python3.12/bin/python3.12 /usr/bin/python3 && \
+    ln -sf /usr/local/python3.12/bin/python3.12 /usr/bin/python && \
+    ln -sf /usr/local/python3.12/bin/pip3.12 /usr/bin/pip3 && \
+    ln -sf /usr/local/python3.12/bin/pip3.12 /usr/bin/pip
+
+# 升级 pip 并创建软链接
+RUN pip3 install --upgrade pip && \
+    ln -sf /usr/bin/pip3 /usr/bin/pip
+
+# 安装 PyTorch 2.8 stable (CUDA 12.8 版本) - 匹配同事 Windows 环境
+RUN pip install --no-cache-dir \
+    torch==2.8.0+cu128 \
+    torchvision==0.23.0+cu128 \
+    torchaudio==2.8.0+cu128 \
+    --index-url https://download.pytorch.org/whl/cu128
+
+# 安装 ComfyUI 常用依赖 (提前安装，避免每次启动都安装)
+# comfyui-workflow-templates 為新版 ComfyUI 要求的前端套件，缺了會啟動報錯
+RUN pip install --no-cache-dir \
+    comfyui-frontend-package \
+    comfyui-embedded-docs \
+    comfyui-workflow-templates \
+    alembic \
+    pydantic-settings \
+    torchsde \
+    einops \
+    transformers>=4.28.1 \
+    safetensors>=0.3.0 \
+    aiohttp \
+    pyyaml \
+    Pillow \
+    scipy \
+    tqdm \
+    psutil \
+    kornia>=0.7.1 \
+    spandrel \
+    av \
+    soundfile \
+    opencv-python
+
+# 安装额外的套件
+RUN pip install --no-cache-dir pyloudnorm
+
+# 安装 ComfyUI-Manager 的依赖
+RUN pip install --no-cache-dir \
+    GitPython \
+    toml \
+    rich \
+    typer \
+    PyGithub \
+    matrix-nio \
+    chardet \
+    uv
+    
+# 安装 custom nodes 需要的依赖 - 基础包 (第一批)
+RUN pip install --no-cache-dir \
+    ultralytics \
+    deepdiff \
+    piexif \
+    numexpr \
+    simpleeval \
+    moviepy \
+    rotary-embedding-torch \
+    hydra-core \
+    omegaconf \
+    iopath \
+    dill \
+    py-cpuinfo \
+    ftfy \
+    librosa \
+    pandas \
+    sentencepiece \
+    protobuf
+
+# 设置 GPU 架构 (A100 的计算能力是 8.0)
+ENV TORCH_CUDA_ARCH_LIST="8.0"
+
+# 安装 sageattention (从源码编译以确保与 PyTorch 兼容)
+# 注意：必须从源码编译，避免预编译的二进制与 PyTorch 版本不匹配
+RUN pip install --no-cache-dir --no-binary sageattention sageattention
+
+# 验证 PyTorch 安装
+RUN python3 -c "import torch; import torchaudio; print(f'PyTorch version: {torch.__version__}'); print(f'torchaudio version: {torchaudio.__version__}'); print(f'CUDA available: {torch.cuda.is_available()}')"
+
+# 设置工作目录 (将被宿主机挂载覆盖)
+WORKDIR /root/ComfyUI
+
+# 暴露端口
+EXPOSE 8188
+
+# 启动命令 (使用挂载的 ComfyUI)
+CMD ["python3", "main.py", "--listen", "0.0.0.0"]
