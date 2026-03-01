@@ -1,0 +1,879 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FlowVid - Video Generation Service</title>
+    <!-- Keycloak Adapter -->
+    <script src="https://keycloak.owgps.net/js/keycloak.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            color: white;
+            margin-bottom: 20px;
+            background: rgba(255, 255, 255, 0.1);
+            padding: 15px 20px;
+            border-radius: 12px;
+            backdrop-filter: blur(5px);
+        }
+        
+        .header h1 {
+            font-size: 1.5rem;
+            margin: 0;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .user-badge {
+            background: rgba(255, 255, 255, 0.2);
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 0.9rem;
+        }
+
+        .auth-btn {
+            background: white;
+            color: #667eea;
+            border: none;
+            padding: 6px 15px;
+            border-radius: 6px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        /* Tabs Styles */
+        .tabs-nav {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            background: rgba(255, 255, 255, 0.1);
+            padding: 5px;
+            border-radius: 8px;
+        }
+        
+        .tab-btn {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            background: transparent;
+            color: rgba(255, 255, 255, 0.7);
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            border-radius: 6px;
+            transition: all 0.2s;
+        }
+        
+        .tab-btn.active {
+            background: white;
+            color: #667eea;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        
+        .tab-btn:hover:not(.active) {
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+        }
+        
+        .tab-content {
+            display: none;
+        }
+        
+        .tab-content.active {
+            display: block;
+            animation: fadeIn 0.3s ease;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* --- Shared Styles --- */
+        .card {
+            background: white;
+            border-radius: 12px;
+            padding: 30px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        
+        .form-group {
+            margin-bottom: 20px;
+        }
+        
+        label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: #333;
+        }
+        
+        input, textarea, select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 1rem;
+            transition: border-color 0.3s;
+        }
+        
+        input:focus, textarea:focus, select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        
+        button.submit-btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 14px 30px;
+            font-size: 1rem;
+            font-weight: 600;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            width: 100%;
+        }
+        
+        button.submit-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(102, 126, 234, 0.4);
+        }
+        
+        button.submit-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .status-badge {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 15px;
+            font-size: 0.8rem;
+            font-weight: 600;
+        }
+        
+        .status-pending { background: #ffc107; color: #000; }
+        .status-running { background: #17a2b8; color: white; }
+        .status-completed { background: #28a745; color: white; }
+        .status-error { background: #dc3545; color: white; }
+        
+        .service-tag {
+            display: inline-block;
+            padding: 3px 8px;
+            border-radius: 10px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            margin-left: 8px;
+        }
+        
+        .service-animate { background: #e3f2fd; color: #1976D2; }
+        .service-simpquik { background: #e8f5e9; color: #388e3c; }
+        
+        .progress-bar {
+            width: 100%;
+            height: 20px;
+            background: #e0e0e0;
+            border-radius: 10px;
+            overflow: hidden;
+            margin: 10px 0;
+            display: none;  /* 隱藏進度條 */
+        }
+        
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            transition: width 0.5s ease;
+            text-align: center;
+            color: white;
+            font-size: 0.75rem;
+            line-height: 20px;
+        }
+
+        .hidden { display: none !important; }
+        
+        .login-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.5); display: flex;
+            justify-content: center; align-items: center; z-index: 1000;
+        }
+        .login-card {
+            background: white; padding: 40px; border-radius: 12px;
+            text-align: center; width: 90%; max-width: 400px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.2);
+        }
+        
+        .task-item {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .task-item:hover {
+            background: #e9ecef;
+            transform: translateX(5px);
+        }
+        
+        video {
+            width: auto;
+            height: auto;
+            max-width: 100%;
+            max-height: 50vh;
+            object-fit: contain;
+            border-radius: 8px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+        }
+        
+        video.portrait {
+            height: 50vh;
+            width: auto;
+        }
+        
+        video.landscape {
+            width: 50vw;
+            height: auto;
+        }
+    </style>
+</head>
+<body>
+    <!-- Login Overlay -->
+    <div id="login-overlay" class="login-overlay">
+        <div class="login-card">
+            <h2 style="margin-bottom: 20px; color: #333;">🔒 Login Required</h2>
+            <p style="color: #666; margin-bottom: 30px;">Please login to use FlowVid Video Generation Service</p>
+            <button id="login-btn" class="submit-btn">🔐 Login with Keycloak</button>
+        </div>
+    </div>
+
+    <div class="container hidden" id="app-content">
+        <!-- Global Header -->
+        <div class="header">
+            <div>
+                <h1>🎬 FlowVid</h1>
+            </div>
+            <div class="user-info">
+                <span class="user-badge" id="username-display">Loading...</span>
+                <button class="auth-btn" id="logout-btn">Logout</button>
+            </div>
+        </div>
+
+        <!-- Tabs Navigation -->
+        <div class="tabs-nav">
+            <button class="tab-btn active" onclick="switchTab('animate')">Animate Motion</button>
+            <button class="tab-btn hidden" onclick="switchTab('simpquik')">SimpQuik Clips</button>
+        </div>
+
+        <!-- TAB 1: Animate Motion (Ported from 8096) -->
+        <div id="tab-animate" class="tab-content active">
+            <!-- Submit Form -->
+            <div class="card">
+                <h2 style="margin-bottom: 20px;">📝 Create Video Generation Task</h2>
+                <form id="generateFormAnimate">
+                    <div class="form-group">
+                        <label>✨ Prompt - Has Default Value</label>
+                        <textarea id="animate_prompt" name="prompt" placeholder="Leave blank to use default...">A girl is dancing</textarea>
+                        <small style="color: #666;">Describe the video content, leave blank to use default</small>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>❌ Negative Prompt - Has Default Value</label>
+                        <textarea id="animate_negative_prompt" name="negative_prompt" style="min-height: 80px; font-size: 0.85rem; color: #666;">色调艳丽，过曝，静态，细节模糊不清，字幕，风格，作品，画作，画面，静止，整体发灰，最差质量，低质量，JPEG压缩残留，丑陋的，残缺的，多余的手指，画得不好的手部，画得不好的脸部，残缺的，丑陋的，黑白照，低分辨率，混乱的，伪影，压缩失真，糟糕的构图，丑陋的，最低质量，低质量，最差质量，低细节的，残酷的，恶心的，不成熟的，涂鸦，业余的，过时的，奇怪的颜色，技能不足，过时的，损坏的，业余的，过度平滑的，糟糕的阴影</textarea>
+                        <small style="color: #666;">Content to avoid, can be edited</small>
+                    </div>
+                    
+                    <div style="background: #fff3cd; padding: 15px; border-radius: 8px; margin: 20px 0;">
+                        <strong>⚠️ Required Parameters:</strong>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>🖼️ Background Image *</label>
+                        <input type="file" id="animate_image_file" name="image_file" accept="image/*" required style="padding: 10px;">
+                        <div style="background: #e7f3ff; border-left: 4px solid #2196F3; padding: 12px; margin-top: 10px; border-radius: 4px;">
+                            <div style="font-weight: 600; color: #1976D2; margin-bottom: 8px;">📐 Recommended Size & Processing Info</div>
+                            <div style="color: #555; font-size: 0.9rem; line-height: 1.6;">
+                                <div style="margin-bottom: 6px;">
+                                    <strong>Recommended Size:</strong> 480 × 832 pixels (9:16 ratio)
+                                </div>
+                                <div style="margin-bottom: 6px;">
+                                    <strong>Processing Method:</strong>
+                                    <ul style="margin: 6px 0 0 20px; padding: 0;">
+                                        <li>✅ <strong>Same ratio (9:16):</strong> Scales directly to 480×832, no cropping</li>
+                                        <li>⚠️ <strong>Different ratio:</strong> Scales while maintaining ratio, then <strong>center crops</strong> to 480×832</li>
+                                        <li>📏 Final output size is fixed at 480×832</li>
+                                    </ul>
+                                </div>
+                                <div style="margin-top: 10px; padding: 10px; background: #fff; border-radius: 6px; border: 1px solid #2196F3;">
+                                    <div style="font-weight: 600; color: #1976D2; margin-bottom: 6px;">✂️ Online Crop Tool</div>
+                                    <div style="font-size: 0.85rem; color: #555; margin-bottom: 8px;">
+                                        Need to pre-crop your image? Use this free online tool:
+                                    </div>
+                                    <a href="https://www.birme.net/?target_width=480&target_height=832" 
+                                       target="_blank" 
+                                       rel="noopener noreferrer"
+                                       style="display: inline-block; background: linear-gradient(135deg, #2196F3 0%, #1976D2 100%); color: white; padding: 8px 16px; border-radius: 6px; text-decoration: none; font-weight: 600; font-size: 0.9rem; transition: transform 0.2s, box-shadow 0.2s;">
+                                        🔗 Birme Online Crop Tool (480×832)
+                                    </a>
+                                    <div style="margin-top: 6px; font-size: 0.8rem; color: #666;">
+                                        💡 Click to open new window, upload image, set to 480×832, select "center crop"
+                                    </div>
+                                </div>
+                                <div style="margin-top: 8px; font-size: 0.85rem; color: #666;">
+                                    💡 <strong>Tip:</strong> Using 9:16 ratio images avoids cropping for best results
+                                </div>
+                            </div>
+                        </div>
+                        <small style="color: #666; display: block; margin-top: 8px;">Supported formats: jpg, png, webp and other image formats</small>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>💃 Character Image *</label>
+                        <input type="file" id="animate_reference_file" name="reference_file" accept="image/*" required style="padding: 10px;">
+                        <small style="color: #666;">Upload image of the person/character to animate</small>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>🎬 Reference Dancing Video *</label>
+                        <input type="file" id="animate_video_file" name="video_file" accept="video/*" required style="padding: 10px;">
+                        <small style="color: #666;">Upload reference dancing video (supports mp4, avi, mov, etc.)</small>
+                    </div>
+                    
+                    <input type="hidden" name="frame_rate" value="24">
+                    <input type="hidden" name="workflow_template" value="wan-animate">
+                    
+                    <button type="submit" id="submitBtnAnimate" class="submit-btn">
+                        🚀 Start Generation
+                    </button>
+                </form>
+            </div>
+
+            <!-- Queue Status -->
+            <div class="card">
+                <h2 style="margin-bottom: 20px;">📊 Queue Status</h2>
+                <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; text-align: center;">
+                    <div style="background: #e3f2fd; padding: 15px; border-radius: 8px;">
+                        <strong>Running</strong>
+                        <div id="animateRunningCount" style="font-size: 1.5rem; color: #1976D2; font-weight: bold;">-</div>
+                    </div>
+                    <div style="background: #fff3cd; padding: 15px; border-radius: 8px;">
+                        <strong>Pending</strong>
+                        <div id="animatePendingCount" style="font-size: 1.5rem; color: #ffc107; font-weight: bold;">-</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Task Status & Result -->
+            <div id="animateStatusSection" class="card hidden">
+                <h2 style="margin-bottom: 15px;">Current Task Status</h2>
+                <div style="background: #f8f9fa; padding: 20px; border-radius: 8px;">
+                    <div><span class="status-badge" id="animateStatusBadge">Pending</span></div>
+                    <div style="margin: 10px 0; font-family: monospace; font-size: 0.9rem;" id="animateTaskId">-</div>
+                    <div class="progress-bar"><div class="progress-fill" id="animateProgressFill" style="width: 0%">0%</div></div>
+                    <div id="animateStatusMessage" style="color: #666; font-size: 0.9rem;">Waiting...</div>
+                </div>
+                <!-- Result Video -->
+                <div id="animateResultContainer" class="hidden" style="margin-top: 20px; text-align: center;">
+                    <h3>✨ Generation Result</h3>
+                    <div id="animateVideoWrapper"></div>
+                </div>
+            </div>
+            
+            <!-- Task History -->
+            <div class="card">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                    <h2 style="margin: 0;">📜 My Task History (Animate Motion)</h2>
+                    <button onclick="loadAllTasks()" style="background: #f0f0f0; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer;">🔄 Refresh</button>
+                </div>
+                <div id="animate-tasks-container" style="max-height: 500px; overflow-y: auto;">Loading...</div>
+            </div>
+        </div>
+
+        <!-- TAB 2: SimpQuik Clips (Original 8097) - HIDDEN -->
+        <div id="tab-simpquik" class="tab-content hidden">
+            <div class="card">
+                <h2 style="margin-bottom: 20px;">📝 Create SimpQuik Video</h2>
+                <form id="generateFormSimpQuik">
+                    <div class="form-group">
+                        <label>✨ Prompt</label>
+                        <textarea name="positive_prompt" placeholder="Describe video content...">A girl is dancing</textarea>
+                    </div>
+                    <div class="form-group">
+                        <label>❌ Negative Prompt</label>
+                        <textarea name="negative_prompt" style="min-height: 60px; color: #666;">(Default negative prompt...)</textarea>
+                    </div>
+                    <div class="form-group">
+                        <label>🖼️ Reference Image</label>
+                        <input type="file" name="image_file" accept="image/*" required style="padding: 10px;">
+                    </div>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                        <div class="form-group">
+                            <label>Frames</label>
+                            <input type="number" name="num_frames" value="81">
+                        </div>
+                        <div class="form-group">
+                            <label>FPS</label>
+                            <input type="number" name="frame_rate" value="24">
+                        </div>
+                    </div>
+                    <button type="submit" id="submitBtnSimpQuik" class="submit-btn" style="background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);">
+                        🚀 Start Generation (V2)
+                    </button>
+                </form>
+            </div>
+            
+            <!-- SimpQuik Task History -->
+            <div class="card">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                    <h2 style="margin: 0;">📜 My Task History (SimpQuik Clips)</h2>
+                    <button onclick="loadAllTasks()" style="background: #f0f0f0; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer;">🔄 Refresh</button>
+                </div>
+                <div id="simpquik-tasks-container" style="max-height: 500px; overflow-y: auto;">Loading...</div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // === Keycloak Configuration ===
+        const keycloakConfig = { 
+            url: 'https://keycloak.owgps.net',
+            realm: 'ovi-realm',
+            clientId: 'ovi-frontend'
+        };
+
+        const keycloak = new Keycloak(keycloakConfig);
+        const API_BASE = window.location.origin;
+        
+        let animatePollInterval = null;
+        let animateCurrentTaskId = null;
+        let historyRefreshInterval = null;
+
+        // === Initialization ===
+        document.addEventListener('DOMContentLoaded', () => {
+            keycloak.init({ onLoad: 'check-sso' }).then(authenticated => {
+                if (authenticated) {
+                    initApp(keycloak.tokenParsed);
+                } else {
+                    document.getElementById('login-overlay').style.display = 'flex';
+                }
+            }).catch(err => {
+                console.error("Auth Error:", err);
+                alert("Authentication server connection failed");
+            });
+
+            document.getElementById('login-btn').onclick = () => keycloak.login();
+            document.getElementById('logout-btn').onclick = () => keycloak.logout();
+        });
+
+        function initApp(tokenParsed) {
+            document.getElementById('login-overlay').style.display = 'none';
+            document.getElementById('app-content').classList.remove('hidden');
+            
+            const username = tokenParsed.preferred_username || tokenParsed.sub;
+            document.getElementById('username-display').textContent = `👤 ${username}`;
+
+            updateAnimateQueue();
+            loadAllTasks();
+            setInterval(updateAnimateQueue, 5000);
+        }
+
+        // === Tab Switching ===
+        window.switchTab = function(tabName) {
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+            
+            document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+            document.getElementById(`tab-${tabName}`).classList.add('active');
+            
+            // 切換 Tab 時如果有活動任務，刷新 History
+            if (animateCurrentTaskId) {
+                loadAllTasks();
+            }
+        };
+
+        // === Auth Fetch Helper ===
+        async function authFetch(endpoint, options = {}) {
+            await keycloak.updateToken(30);
+            const headers = options.headers || {};
+            headers['Authorization'] = 'Bearer ' + keycloak.token;
+            return fetch(endpoint, { ...options, headers });
+        }
+
+        // === History Auto-Refresh Management ===
+        function startHistoryRefresh() {
+            if (historyRefreshInterval) return; // Already running
+            console.log('Starting history auto-refresh (5s interval)');
+            historyRefreshInterval = setInterval(loadAllTasks, 5000);
+        }
+
+        function stopHistoryRefresh() {
+            if (historyRefreshInterval) {
+                console.log('Stopping history auto-refresh');
+                clearInterval(historyRefreshInterval);
+                historyRefreshInterval = null;
+            }
+        }
+
+        // ==========================================
+        // Animate Motion Logic
+        // ==========================================
+        
+        document.getElementById('generateFormAnimate').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('submitBtnAnimate');
+            btn.disabled = true;
+            btn.innerHTML = '⏳ Uploading & Submitting...';
+
+            try {
+                const formData = new FormData(e.target);
+                await keycloak.updateToken(30);
+                
+                const response = await fetch('/api/v1/generate', {
+                    method: 'POST',
+                    headers: { 'Authorization': 'Bearer ' + keycloak.token },
+                    body: formData
+                });
+
+                if (!response.ok) throw new Error((await response.json()).detail || "Submission Failed");
+                
+                const result = await response.json();
+                animateCurrentTaskId = result.task_id;
+                
+                document.getElementById('animateStatusSection').classList.remove('hidden');
+                document.getElementById('animateTaskId').textContent = animateCurrentTaskId;
+                document.getElementById('animateResultContainer').classList.add('hidden');
+                
+                // 立即刷新一次 History
+                loadAllTasks();
+                
+                // 啟動任務狀態輪詢
+                startAnimatePolling();
+                
+                // 啟動 History 自動刷新
+                startHistoryRefresh();
+                
+            } catch (err) {
+                alert('Error: ' + err.message);
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '🚀 Start Generation';
+            }
+        });
+
+        async function updateAnimateQueue() {
+            try {
+                const res = await authFetch('/api/v1/queue');
+                if (res.ok) {
+                    const data = await res.json();
+                    document.getElementById('animateRunningCount').textContent = data.running_count;
+                    document.getElementById('animatePendingCount').textContent = data.pending_count;
+                }
+            } catch(e) { console.error(e); }
+        }
+
+        function startAnimatePolling() {
+            if (animatePollInterval) clearInterval(animatePollInterval);
+            checkAnimateStatus();
+            animatePollInterval = setInterval(checkAnimateStatus, 2000);
+        }
+
+        async function checkAnimateStatus() {
+            if (!animateCurrentTaskId) return;
+            try {
+                const res = await authFetch(`/api/v1/status/${animateCurrentTaskId}`);
+                if (!res.ok) return;
+                
+                const status = await res.json();
+                
+                const badge = document.getElementById('animateStatusBadge');
+                badge.textContent = status.status;
+                badge.className = `status-badge status-${status.status}`;
+                
+                // 進度條已隱藏，不需要更新
+                
+                let msg = status.message || 'Processing...';
+                if (status.status === 'pending' && status.queue_position) {
+                    msg = `Queued (Position: ${status.queue_position})`;
+                }
+                document.getElementById('animateStatusMessage').textContent = msg;
+
+                if (status.status === 'completed') {
+                    clearInterval(animatePollInterval);
+                    loadAnimateResult(status);
+                    // 任務完成：最後刷新一次並停止自動刷新
+                    loadAllTasks();
+                    stopHistoryRefresh();
+                } else if (status.status === 'error') {
+                    clearInterval(animatePollInterval);
+                    // 任務錯誤：最後刷新一次並停止自動刷新
+                    loadAllTasks();
+                    stopHistoryRefresh();
+                }
+            } catch(e) { console.error(e); }
+        }
+
+        function loadAnimateResult(status) {
+            const container = document.getElementById('animateResultContainer');
+            const wrapper = document.getElementById('animateVideoWrapper');
+            container.classList.remove('hidden');
+            wrapper.innerHTML = '';
+
+            if (status.result && status.result.videos) {
+                status.result.videos.forEach(video => {
+                    const url = video.url;
+                    const filename = video.filename;
+                    const subfolder = video.subfolder || '';
+                    
+                    wrapper.innerHTML += `
+                        <div style="text-align: center; margin-bottom: 20px;">
+                            <video 
+                                controls 
+                                autoplay 
+                                loop 
+                                controlsList="nodownload"
+                                disablePictureInPicture
+                                oncontextmenu="return false"
+                                style="max-height: 400px; max-width: 100%; border-radius: 8px; margin-bottom: 10px;">
+                                <source src="${url}" type="video/mp4">
+                            </video>
+                            
+                            <div style="margin-top: 15px;">
+                                <button 
+                                    onclick="downloadVideoOfficial('${animateCurrentTaskId}', '${filename}', '${subfolder}')"
+                                    style="background: linear-gradient(135deg, #28a745 0%, #20c997 100%); 
+                                           color: white; 
+                                           border: none; 
+                                           padding: 12px 24px; 
+                                           border-radius: 8px; 
+                                           font-size: 1rem; 
+                                           font-weight: 600; 
+                                           cursor: pointer;
+                                           transition: transform 0.2s, box-shadow 0.2s;"
+                                    onmouseover="this.style.transform='translateY(-2px)'; this.style.boxShadow='0 5px 20px rgba(40, 167, 69, 0.4)';"
+                                    onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='none';">
+                                    📥 Download Video
+                                </button>
+                                <div style="margin-top: 8px; font-size: 0.85rem; color: #666;">
+                                    Official download - All downloads are tracked
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                });
+            }
+        }
+
+        // 官方下載函數（會統計下載次數）
+        async function downloadVideoOfficial(taskId, filename, subfolder) {
+            try {
+                await keycloak.updateToken(30);
+                
+                const params = new URLSearchParams({
+                    filename: filename,
+                    subfolder: subfolder || '',
+                    type: 'output'
+                });
+                
+                const url = `/api/download/${taskId}/video?${params.toString()}`;
+                
+                // 顯示下載中提示
+                const button = event.target;
+                const originalText = button.innerHTML;
+                button.disabled = true;
+                button.innerHTML = '⏳ Downloading...';
+                
+                // 使用 fetch 下載（帶 Authorization）
+                const response = await fetch(url, {
+                    method: 'GET',
+                    headers: {
+                        'Authorization': 'Bearer ' + keycloak.token
+                    }
+                });
+                
+                if (!response.ok) {
+                    throw new Error('Download failed');
+                }
+                
+                // 創建 Blob 並觸發下載
+                const blob = await response.blob();
+                const downloadUrl = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = downloadUrl;
+                a.download = filename;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                window.URL.revokeObjectURL(downloadUrl);
+                
+                // 恢復按鈕
+                button.disabled = false;
+                button.innerHTML = originalText;
+                
+                console.log('Download tracked:', filename);
+            } catch (error) {
+                console.error('Download error:', error);
+                alert('Download failed: ' + error.message);
+                
+                // 恢復按鈕
+                if (event && event.target) {
+                    event.target.disabled = false;
+                    event.target.innerHTML = '📥 Download Video';
+                }
+            }
+        }
+
+        // ==========================================
+        // SimpQuik Clips Logic
+        // ==========================================
+        
+        document.getElementById('generateFormSimpQuik').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('submitBtnSimpQuik');
+            btn.disabled = true;
+            btn.innerHTML = '⏳ Submitting...';
+            
+            try {
+                const formData = new FormData(e.target);
+                await keycloak.updateToken(30);
+                
+                const response = await fetch('/api/generate', {
+                    method: 'POST',
+                    headers: { 'Authorization': 'Bearer ' + keycloak.token },
+                    body: formData
+                });
+                
+                if (!response.ok) throw new Error((await response.json()).detail || "Submission Failed");
+                
+                const result = await response.json();
+                alert(`Task Submitted! ID: ${result.task_id}`);
+                loadAllTasks();
+                
+            } catch (err) {
+                alert('Error: ' + err.message);
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '🚀 Start Generation (V2)';
+            }
+        });
+
+        // ==========================================
+        // Unified Task List
+        // ==========================================
+        
+        async function loadAllTasks() {
+            const animateContainer = document.getElementById('animate-tasks-container');
+            const simpquikContainer = document.getElementById('simpquik-tasks-container');
+            
+            try {
+                const res = await authFetch('/api/tasks');
+                if (!res.ok) throw new Error('Failed to load tasks');
+                
+                const data = await res.json();
+                const tasks = data.tasks || [];
+                
+                if (tasks.length === 0) {
+                    const emptyMsg = '<div style="text-align: center; color: #999; padding: 20px;">No task history</div>';
+                    animateContainer.innerHTML = emptyMsg;
+                    simpquikContainer.innerHTML = emptyMsg;
+                    return;
+                }
+                
+                const animateTasks = tasks.filter(t => t.service_name === 'wan-animate');
+                const simpquikTasks = tasks.filter(t => t.service_name === 'ovi-t2v');
+                
+                if (animateTasks.length === 0) {
+                    animateContainer.innerHTML = '<div style="text-align: center; color: #999; padding: 20px;">No Animate Motion tasks</div>';
+                } else {
+                    animateContainer.innerHTML = animateTasks.map(task => renderTaskItem(task)).join('');
+                }
+                
+                if (simpquikTasks.length === 0) {
+                    simpquikContainer.innerHTML = '<div style="text-align: center; color: #999; padding: 20px;">No SimpQuik Clips tasks</div>';
+                } else {
+                    simpquikContainer.innerHTML = simpquikTasks.map(task => renderTaskItem(task)).join('');
+                }
+                
+            } catch (e) {
+                console.error('Failed to load tasks:', e);
+                animateContainer.innerHTML = '<div style="color: red; padding: 20px;">Load failed</div>';
+                simpquikContainer.innerHTML = '<div style="color: red; padding: 20px;">Load failed</div>';
+            }
+        }
+        
+        function renderTaskItem(task) {
+            const statusClass = `status-${task.status}`;
+            const serviceClass = task.service_name === 'wan-animate' ? 'service-animate' : 'service-simpquik';
+            const serviceName = task.service_name === 'wan-animate' ? 'Animate Motion' : 'SimpQuik Clips';
+            
+            const createdAt = task.created_at ? 
+                (typeof task.created_at === 'string' ? new Date(task.created_at).toLocaleString('en-US') : task.created_at.toLocaleString('en-US'))
+                : 'Unknown';
+            
+            return `
+                <div class="task-item" onclick="viewTaskDetail('${task.task_id}')">
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <div>
+                            <span class="status-badge ${statusClass}">${task.status}</span>
+                            <span class="service-tag ${serviceClass}">${serviceName}</span>
+                        </div>
+                    </div>
+                    <div style="margin-top: 8px; font-family: monospace; font-size: 0.85rem; color: #666;">
+                        ${task.task_id.substring(0, 16)}...
+                    </div>
+                    <div style="margin-top: 5px; font-size: 0.8rem; color: #999;">
+                        📅 ${createdAt}
+                    </div>
+                </div>
+            `;
+        }
+        
+        window.viewTaskDetail = async function(taskId) {
+            animateCurrentTaskId = taskId;
+            document.getElementById('animateStatusSection').classList.remove('hidden');
+            document.getElementById('animateTaskId').textContent = taskId;
+            document.getElementById('animateResultContainer').classList.add('hidden');
+            
+            // 重新查看任務時，啟動輪詢和自動刷新
+            startAnimatePolling();
+            startHistoryRefresh();
+        };
+
+    </script>
+</body>
+</html>
+
+</html>
+</html>
+</html>

@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ComfyUI Video Service - Test UI</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+        }
+        
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+        }
+        
+        .header p {
+            font-size: 1.1rem;
+            opacity: 0.9;
+        }
+        
+        .card {
+            background: white;
+            border-radius: 12px;
+            padding: 30px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        
+        .form-group {
+            margin-bottom: 20px;
+        }
+        
+        label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: #333;
+        }
+        
+        input, textarea, select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 1rem;
+            transition: border-color 0.3s;
+        }
+        
+        input:focus, textarea:focus, select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        
+        textarea {
+            resize: vertical;
+            min-height: 100px;
+        }
+        
+        .row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+        }
+        
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 14px 30px;
+            font-size: 1rem;
+            font-weight: 600;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            width: 100%;
+        }
+        
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(102, 126, 234, 0.4);
+        }
+        
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .status-section {
+            margin-top: 30px;
+        }
+        
+        .status-card {
+            background: #f8f9fa;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 15px;
+        }
+        
+        .status-badge {
+            display: inline-block;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 0.875rem;
+            font-weight: 600;
+            margin-bottom: 10px;
+        }
+        
+        .status-pending { background: #ffc107; color: #000; }
+        .status-running { background: #17a2b8; color: white; }
+        .status-completed { background: #28a745; color: white; }
+        .status-error { background: #dc3545; color: white; }
+        
+        .progress-bar {
+            width: 100%;
+            height: 30px;
+            background: #e0e0e0;
+            border-radius: 15px;
+            overflow: hidden;
+            margin: 15px 0;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            transition: width 0.5s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: 600;
+            font-size: 0.875rem;
+        }
+        
+        .video-container {
+            margin-top: 20px;
+        }
+        
+        video {
+            width: auto;
+            height: auto;
+            max-width: 100%;
+            max-height: 50vh;
+            object-fit: contain;
+            border-radius: 8px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+        }
+        
+        video.portrait {
+            height: 50vh;
+            width: auto;
+        }
+        
+        video.landscape {
+            width: 50vw;
+            height: auto;
+        }
+        
+        .info-text {
+            color: #666;
+            font-size: 0.875rem;
+            margin-top: 10px;
+        }
+        
+        .task-id {
+            font-family: 'Courier New', monospace;
+            background: #f0f0f0;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 0.875rem;
+            word-break: break-all;
+        }
+        
+        .hidden {
+            display: none;
+        }
+        
+        .spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            animation: spin 1s linear infinite;
+            display: inline-block;
+            margin-right: 10px;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🎬 ComfyUI Video Service</h1>
+        </div>
+        
+        <!-- Submit Form -->
+        <div class="card">
+            <h2 style="margin-bottom: 20px;">📝 Create Video Generation Task</h2>
+            
+            <form id="generateForm">
+                <div class="form-group">
+                    <label for="prompt">✨ Prompt - Has Default Value</label>
+                    <textarea 
+                        id="prompt" 
+                        name="prompt" 
+                        placeholder="Leave blank to use default..."
+                    >A girl is dancing</textarea>
+                    <small style="color: #666;">Describe the video content, leave blank to use default</small>
+                </div>
+                
+                <div class="form-group">
+                    <label for="negative_prompt">❌ Negative Prompt - Has Default Value</label>
+                    <textarea 
+                        id="negative_prompt" 
+                        name="negative_prompt" 
+                        placeholder="Loading..."
+                        style="min-height: 80px;"
+                    >色调艳丽，过曝，静态，细节模糊不清，字幕，风格，作品，画作，画面，静止，整体发灰，最差质量，低质量，JPEG压缩残留，丑陋的，残缺的，多余的手指，画得不好的手部，画得不好的脸部，残缺的，丑陋的，黑白照，低分辨率，混乱的，伪影，压缩失真，糟糕的构图，丑陋的，最低质量，低质量，最差质量，低细节的，残酷的，恶心的，不成熟的，涂鸦，业余的，过时的，奇怪的颜色，技能不足，过时的，损坏的，业余的，过度平滑的，糟糕的阴影</textarea>
+                    <small style="color: #666;">Content to avoid, can be edited</small>
+                </div>
+                
+                <div style="background: #fff3cd; padding: 15px; border-radius: 8px; margin: 20px 0;">
+                    <strong>⚠️ Required Parameters:</strong>
+                </div>
+                
+                <div class="form-group">
+                    <label for="image_file">🖼️ Background Image *</label>
+                    <input 
+                        type="file" 
+                        id="image_file" 
+                        name="image_file" 
+                        accept="image/*"
+                        required
+                        style="padding: 10px;"
+                    >
+                    <div style="background: #e7f3ff; border-left: 4px solid #2196F3; padding: 12px; margin-top: 10px; border-radius: 4px;">
+                        <div style="font-weight: 600; color: #1976D2; margin-bottom: 8px;">📐 建議尺寸與處理說明</div>
+                        <div style="color: #555; font-size: 0.9rem; line-height: 1.6;">
+                            <div style="margin-bottom: 6px;">
+                                <strong>建議尺寸：</strong>480 × 832 像素（9:16 比例）
+                            </div>
+                            <div style="margin-bottom: 6px;">
+                                <strong>處理方式：</strong>
+                                <ul style="margin: 6px 0 0 20px; padding: 0;">
+                                    <li>✅ <strong>比例相同（9:16）：</strong>直接縮放到 480×832，不會裁切</li>
+                                    <li>⚠️ <strong>比例不同：</strong>先縮放保持比例，然後從<strong>中心裁切</strong>到 480×832</li>
+                                    <li>📏 最終輸出尺寸固定為 480×832</li>
+                                </ul>
+                            </div>
+                            <div style="margin-top: 10px; padding: 10px; background: #fff; border-radius: 6px; border: 1px solid #2196F3;">
+                                <div style="font-weight: 600; color: #1976D2; margin-bottom: 6px;">✂️ 線上裁切工具</div>
+                                <div style="font-size: 0.85rem; color: #555; margin-bottom: 8px;">
+                                    需要預先裁切圖片？可以使用免費的線上工具：
+                                </div>
+                                <a href="https://www.birme.net/?target_width=480&target_height=832" 
+                                   target="_blank" 
+                                   rel="noopener noreferrer"
+                                   style="display: inline-block; background: linear-gradient(135deg, #2196F3 0%, #1976D2 100%); color: white; padding: 8px 16px; border-radius: 6px; text-decoration: none; font-weight: 600; font-size: 0.9rem; transition: transform 0.2s, box-shadow 0.2s;">
+                                    🔗 Birme 線上裁切工具（480×832）
+                                </a>
+                                <div style="margin-top: 6px; font-size: 0.8rem; color: #666;">
+                                    💡 點擊開啟新視窗，上傳圖片後設定為 480×832，選擇「中心裁切」即可
+                                </div>
+                            </div>
+                            <div style="margin-top: 8px; font-size: 0.85rem; color: #666;">
+                                💡 <strong>提示：</strong>使用 9:16 比例的圖片可避免裁切，獲得最佳效果
+                            </div>
+                        </div>
+                    </div>
+                    <small style="color: #666; display: block; margin-top: 8px;">支援格式：jpg, png, webp 等圖片格式</small>
+                    <div id="image_preview" style="margin-top: 10px;"></div>
+                </div>
+                
+                <div class="form-group">
+                    <label for="reference_file">💃 Character Image *</label>
+                    <input 
+                        type="file" 
+                        id="reference_file" 
+                        name="reference_file" 
+                        accept="image/*"
+                        required
+                        style="padding: 10px;"
+                    >
+                    <small style="color: #666;">Upload image of the person/character to animate</small>
+                    <div id="reference_preview" style="margin-top: 10px;"></div>
+                </div>
+                
+                <div class="form-group">
+                    <label for="video_file">🎬 Reference Dancing Video *</label>
+                    <input 
+                        type="file" 
+                        id="video_file" 
+                        name="video_file" 
+                        accept="video/*"
+                        required
+                        style="padding: 10px;"
+                    >
+                    <small style="color: #666;">Upload reference dancing video (supports mp4, avi, mov, etc.)</small>
+                    <div id="video_preview" style="margin-top: 10px;"></div>
+                </div>
+                
+                <!-- Optional parameters hidden, using defaults -->
+                <input type="hidden" id="frame_rate" name="frame_rate" value="24">
+                <input type="hidden" id="workflow_template" name="workflow_template" value="wan-animate">
+                
+                <button type="submit" id="submitBtn">
+                    🚀 Start Generation
+                </button>
+            </form>
+        </div>
+        
+        <!-- Queue Status Display -->
+        <div class="card" id="queueCard">
+            <h2 style="margin-bottom: 20px;">📊 Queue Status</h2>
+            <div class="status-card">
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 15px;">
+                    <div>
+                        <strong>Running:</strong>
+                        <span id="runningCount" style="font-size: 1.5rem; color: #17a2b8;">0</span>
+                    </div>
+                    <div>
+                        <strong>Pending:</strong>
+                        <span id="pendingCount" style="font-size: 1.5rem; color: #ffc107;">0</span>
+                    </div>
+                    <div id="yourPositionDiv" style="display: none;">
+                        <strong>Your Position:</strong>
+                        <span id="yourPosition" style="font-size: 1.5rem; color: #667eea;">-</span>
+                    </div>
+                </div>
+                <div id="queueMessage" class="info-text" style="margin-top: 10px;"></div>
+            </div>
+        </div>
+        
+        <!-- Task History List -->
+        <div class="card" id="historyCard">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                <h2 style="margin: 0;">📜 Task History</h2>
+                <button onclick="loadHistory()" style="width: auto; padding: 8px 16px; font-size: 0.9rem;">
+                    🔄 Refresh
+                </button>
+            </div>
+            <div id="historyList" style="max-height: 400px; overflow-y: auto;">
+                <p class="info-text">Loading history...</p>
+            </div>
+        </div>
+        
+        <!-- Status Display -->
+        <div id="statusSection" class="status-section hidden">
+            <div class="card">
+                <h2 style="margin-bottom: 20px;">📊 Task Status</h2>
+                
+                <div class="status-card">
+                    <div>
+                        <span class="status-badge" id="statusBadge">pending</span>
+                    </div>
+                    
+                    <div style="margin: 15px 0;">
+                        <strong>Task ID:</strong>
+                        <div class="task-id" id="taskId">-</div>
+                    </div>
+                    
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="progressFill" style="width: 0%;">
+                            0%
+                        </div>
+                    </div>
+                    
+                    <div id="statusMessage" class="info-text">
+                        Waiting for processing...
+                    </div>
+                </div>
+                
+                <!-- Result Display -->
+                <div id="resultSection" class="hidden">
+                    <h3 style="margin: 20px 0 10px 0;">✨ Generation Result</h3>
+                    <div id="videoContainer" class="video-container"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        const API_BASE = window.location.origin;
+        const STORAGE_KEY = 'comfyui_task_history';
+        let currentTaskId = null;
+        let statusCheckInterval = null;
+        let queueUpdateInterval = null;
+        
+        // localStorage 管理
+        function saveTaskToHistory(taskId) {
+            const history = getTaskHistory();
+            if (!history.includes(taskId)) {
+                history.push(taskId);
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(history));
+            }
+        }
+        
+        function getTaskHistory() {
+            try {
+                return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+            } catch (e) {
+                return [];
+            }
+        }
+        
+        // File preview
+        function setupFilePreview(inputId, previewId) {
+            const input = document.getElementById(inputId);
+            const preview = document.getElementById(previewId);
+            
+            input.addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                
+                preview.innerHTML = `<small style="color: #28a745;">✓ Selected: ${file.name} (${(file.size / 1024 / 1024).toFixed(2)} MB)</small>`;
+                
+                // Display image preview
+                if (file.type.startsWith('image/')) {
+                    const img = document.createElement('img');
+                    img.style.maxWidth = '200px';
+                    img.style.maxHeight = '150px';
+                    img.style.marginTop = '5px';
+                    img.style.borderRadius = '4px';
+                    img.src = URL.createObjectURL(file);
+                    preview.appendChild(img);
+                }
+            });
+        }
+        
+        // Setup file preview
+        setupFilePreview('image_file', 'image_preview');
+        setupFilePreview('reference_file', 'reference_preview');
+        setupFilePreview('video_file', 'video_preview');
+        
+        // Form submission
+        document.getElementById('generateForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const submitBtn = document.getElementById('submitBtn');
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<span class="spinner"></span>Uploading files...';
+            
+            try {
+                // Use FormData to upload files
+                const formData = new FormData();
+                
+                // Add text fields
+                formData.append('prompt', document.getElementById('prompt').value || undefined);
+                formData.append('negative_prompt', document.getElementById('negative_prompt').value || undefined);
+                formData.append('frame_rate', document.getElementById('frame_rate').value);
+                formData.append('workflow_template', document.getElementById('workflow_template').value);
+                
+                // Add files
+                const imageFile = document.getElementById('image_file').files[0];
+                const referenceFile = document.getElementById('reference_file').files[0];
+                const videoFile = document.getElementById('video_file').files[0];
+                
+                if (imageFile) formData.append('image_file', imageFile);
+                if (referenceFile) formData.append('reference_file', referenceFile);
+                if (videoFile) formData.append('video_file', videoFile);
+                
+                const response = await fetch(`${API_BASE}/api/generate`, {
+                    method: 'POST',
+                    body: formData  // Let browser set Content-Type automatically
+                });
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+                
+                const result = await response.json();
+                currentTaskId = result.task_id;
+                
+                // Save to localStorage
+                saveTaskToHistory(currentTaskId);
+                
+                // Show status section
+                document.getElementById('statusSection').classList.remove('hidden');
+                document.getElementById('taskId').textContent = currentTaskId;
+                document.getElementById('resultSection').classList.add('hidden');
+                
+                // Start polling status
+                startStatusCheck();
+                
+                // Refresh history and queue
+                loadHistory();
+                updateQueueStatus();
+                
+            } catch (error) {
+                alert('Submission failed: ' + error.message);
+                console.error(error);
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = '🚀 Start Generation';
+            }
+        });
+        
+        // Start status checking
+        function startStatusCheck() {
+            if (statusCheckInterval) {
+                clearInterval(statusCheckInterval);
+            }
+            
+            // Check immediately once
+            checkStatus();
+            
+            // Check every 2 seconds
+            statusCheckInterval = setInterval(checkStatus, 2000);
+        }
+        
+        // Check task status
+        async function checkStatus() {
+            if (!currentTaskId) return;
+            
+            try {
+                const response = await fetch(`${API_BASE}/api/status/${currentTaskId}`);
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}`);
+                }
+                
+                const status = await response.json();
+                updateStatusUI(status);
+                
+                // Stop polling if completed or error
+                if (status.status === 'completed' || status.status === 'error') {
+                    clearInterval(statusCheckInterval);
+                    
+                    if (status.status === 'completed') {
+                        loadResult();
+                    }
+                }
+                
+            } catch (error) {
+                console.error('Status check error:', error);
+            }
+        }
+        
+        // Update status UI
+        function updateStatusUI(status) {
+            // Update status badge
+            const badge = document.getElementById('statusBadge');
+            badge.textContent = status.status;
+            badge.className = 'status-badge status-' + status.status;
+            
+            // Update progress bar
+            const progress = Math.round(status.progress);
+            const progressFill = document.getElementById('progressFill');
+            progressFill.style.width = progress + '%';
+            progressFill.textContent = progress + '%';
+            
+            // Update message with queue position
+            let message = '';
+            if (status.status === 'pending' && status.queue_position) {
+                message = `⏳ Waiting in queue (Position: ${status.queue_position}`;
+                if (status.tasks_ahead !== null && status.tasks_ahead > 0) {
+                    message += `, ${status.tasks_ahead} task(s) ahead`;
+                }
+                message += ')';
+            } else {
+                const messages = {
+                    'pending': '⏳ Waiting for processing...',
+                    'running': '🔄 Generating...',
+                    'completed': '✅ Generation completed!',
+                    'error': '❌ Generation failed'
+                };
+                message = messages[status.status] || status.message || 'Processing...';
+            }
+            
+            document.getElementById('statusMessage').textContent = message;
+        }
+        
+        // Load result
+        async function loadResult() {
+            try {
+                const response = await fetch(`${API_BASE}/api/result/${currentTaskId}`);
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}`);
+                }
+                
+                const result = await response.json();
+                displayResult(result);
+                
+            } catch (error) {
+                console.error('Load result error:', error);
+                document.getElementById('statusMessage').textContent = 
+                    '❌ Failed to load result: ' + error.message;
+            }
+        }
+        
+        // Display result
+        function displayResult(result) {
+            const resultSection = document.getElementById('resultSection');
+            const videoContainer = document.getElementById('videoContainer');
+            
+            resultSection.classList.remove('hidden');
+            videoContainer.innerHTML = '';
+            
+            if (result.videos && result.videos.length > 0) {
+                result.videos.forEach((video, index) => {
+                    const videoEl = document.createElement('video');
+                    videoEl.controls = true;
+                    videoEl.autoplay = index === 0; // Auto-play first video
+                    videoEl.loop = true;
+                    videoEl.src = video.url;
+                    
+                    // 根據影片方向動態設置尺寸
+                    videoEl.addEventListener('loadedmetadata', function() {
+                        const isPortrait = videoEl.videoHeight > videoEl.videoWidth;
+                        if (isPortrait) {
+                            // 直向：使用高度的一半
+                            videoEl.classList.add('portrait');
+                            videoEl.style.height = '50vh';
+                            videoEl.style.width = 'auto';
+                        } else {
+                            // 橫向：使用寬度的一半
+                            videoEl.classList.add('landscape');
+                            videoEl.style.width = '50vw';
+                            videoEl.style.height = 'auto';
+                        }
+                    });
+                    
+                    const wrapper = document.createElement('div');
+                    wrapper.style.marginBottom = '20px';
+                    wrapper.style.display = 'flex';
+                    wrapper.style.flexDirection = 'column';
+                    wrapper.style.alignItems = 'center';
+                    
+                    const title = document.createElement('h4');
+                    title.textContent = `Video ${index + 1}: ${video.filename}`;
+                    title.style.marginBottom = '10px';
+                    
+                    wrapper.appendChild(title);
+                    wrapper.appendChild(videoEl);
+                    videoContainer.appendChild(wrapper);
+                });
+            } else {
+                videoContainer.innerHTML = '<p class="info-text">No generated video files found</p>';
+            }
+        }
+        
+        // Load task history
+        async function loadHistory() {
+            try {
+                const response = await fetch(`${API_BASE}/api/history`);
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                
+                const data = await response.json();
+                const historyList = document.getElementById('historyList');
+                
+                if (!data.success || !data.tasks || data.tasks.length === 0) {
+                    historyList.innerHTML = '<p class="info-text">No tasks found</p>';
+                    return;
+                }
+                
+                // Merge with localStorage history
+                const savedHistory = getTaskHistory();
+                const allTaskIds = new Set([
+                    ...savedHistory,
+                    ...data.tasks.map(t => t.task_id)
+                ]);
+                
+                // Update localStorage
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(Array.from(allTaskIds)));
+                
+                // Display history
+                historyList.innerHTML = data.tasks.map(task => {
+                    const statusClass = task.status === 'completed' ? 'status-completed' : 
+                                      task.status === 'running' ? 'status-running' : 
+                                      task.status === 'pending' ? 'status-pending' : 'status-error';
+                    
+                    return `
+                        <div class="status-card" style="margin-bottom: 10px; cursor: pointer;" 
+                             onclick="viewTask('${task.task_id}')">
+                            <div style="display: flex; justify-content: space-between; align-items: center;">
+                                <div>
+                                    <span class="status-badge ${statusClass}" style="margin-right: 10px;">${task.status}</span>
+                                    <strong>${task.task_id.substring(0, 20)}...</strong>
+                                    ${task.has_result ? '✅' : ''}
+                                </div>
+                                <div class="info-text">
+                                    ${task.created_at ? new Date(task.created_at).toLocaleString() : ''}
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+                
+            } catch (error) {
+                console.error('Failed to load history:', error);
+                document.getElementById('historyList').innerHTML = 
+                    '<p class="info-text" style="color: #dc3545;">Failed to load history</p>';
+            }
+        }
+        
+        // Update queue status
+        async function updateQueueStatus() {
+            try {
+                const response = await fetch(`${API_BASE}/api/queue`);
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                
+                const data = await response.json();
+                
+                if (!data.success) {
+                    throw new Error(data.error || 'Failed to get queue status');
+                }
+                
+                document.getElementById('runningCount').textContent = data.running_count;
+                document.getElementById('pendingCount').textContent = data.pending_count;
+                
+                // Check if current task is in queue
+                if (currentTaskId) {
+                    const statusResponse = await fetch(`${API_BASE}/api/status/${currentTaskId}`);
+                    if (statusResponse.ok) {
+                        const status = await statusResponse.json();
+                        if (status.queue_position) {
+                            document.getElementById('yourPositionDiv').style.display = 'block';
+                            document.getElementById('yourPosition').textContent = 
+                                `${status.queue_position} (${status.tasks_ahead || 0} ahead)`;
+                            document.getElementById('queueMessage').textContent = 
+                                `Your task is waiting in queue. ${status.tasks_ahead || 0} task(s) ahead.`;
+                        } else if (status.status === 'running') {
+                            document.getElementById('yourPositionDiv').style.display = 'block';
+                            document.getElementById('yourPosition').textContent = 'Running';
+                            document.getElementById('queueMessage').textContent = 'Your task is currently running.';
+                        } else {
+                            document.getElementById('yourPositionDiv').style.display = 'none';
+                            document.getElementById('queueMessage').textContent = '';
+                        }
+                    }
+                } else {
+                    document.getElementById('yourPositionDiv').style.display = 'none';
+                    document.getElementById('queueMessage').textContent = '';
+                }
+                
+            } catch (error) {
+                console.error('Failed to update queue status:', error);
+            }
+        }
+        
+        // View task details
+        function viewTask(taskId) {
+            currentTaskId = taskId;
+            document.getElementById('statusSection').classList.remove('hidden');
+            document.getElementById('taskId').textContent = taskId;
+            document.getElementById('resultSection').classList.add('hidden');
+            startStatusCheck();
+        }
+        
+        // Initialize on page load
+        window.addEventListener('load', async () => {
+            console.log('ComfyUI Video Service - Test UI loaded');
+            console.log('API Base:', API_BASE);
+            
+            // Load history and queue status
+            await loadHistory();
+            await updateQueueStatus();
+            
+            // Update queue status every 5 seconds
+            queueUpdateInterval = setInterval(updateQueueStatus, 5000);
+        });
+    </script>
+</body>
+</html>
+

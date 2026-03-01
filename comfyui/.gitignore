@@ -1,0 +1,16 @@
+# Global gitignore
+.DS_Store
+**/.env
+**/.venv
+**/venv
+**/__pycache__
+**/*.pyc
+**/.idea
+**/.vscode
+
+# Ignore data folders in all services
+**/input/
+**/output/
+**/temp/
+**/models/
+

@@ -1,220 +1,302 @@
-# ComfyUI 影片生成服務 Monorepo
+# ComfyUI Video Generation Platform
 
-基於 ComfyUI 的統一影片生成服務架構。
+AI 影片生成平台，基於 ComfyUI 引擎，提供 Animate Dance 和 Human Dance 兩種影片生成服務。
 
 ## 📁 專案結構
 
 ```
-comfyui/
-├── comfyui-engine/          # ComfyUI 核心引擎
-│   ├── docker-compose.yml   # ComfyUI 服務配置
-│   ├── Dockerfile.nightly   # Nightly 版本
-│   └── Dockerfile.dev       # 開發版本
+.
+├── comfyui/
+│   └── comfyui-engine/          # ComfyUI 引擎 Docker 環境
+│       ├── Dockerfile           # Production Dockerfile
+│       ├── Dockerfile.dev       # Dev Dockerfile
+│       ├── docker-compose.yml   # Engine 服務配置
+│       ├── .env.example         # 環境變數範例
+│       └── README.md            # Engine 說明文檔
 │
-└── video-service/           # 統一影片生成 API 服務
-    ├── backend/             # FastAPI 後端
-    │   ├── app/            # 主應用程式
-    │   └── services/       # 業務邏輯
-    ├── frontend/           # 測試前端
-    ├── workflow-templates/ # ComfyUI Workflow 模板
-    └── docker-compose.yml  # 服務配置（含資料庫、認證）
+├── comfyui-video-service/       # 影片生成服務 API
+│   ├── backend/                 # FastAPI 後端
+│   ├── frontend/                # 前端 UI
+│   ├── workflow-templates/      # ComfyUI workflow 模板
+│   ├── docker-compose.yml       # Dev 服務配置
+│   ├── docker-compose.prod.yml  # Prod 服務配置
+│   ├── .env.example             # 環境變數範例
+│   └── README.md                # Service 說明文檔
+│
+├── comfyui_dev/                 # Dev 環境資料目錄
+│   ├── ComfyUI/                 # ComfyUI 主程式
+│   │   ├── main.py
+│   │   ├── models/              # AI Models（不納入 git，檔案過大）
+│   │   ├── input/
+│   │   ├── output/
+│   │   └── user/                # User workflows
+│   ├── custom_nodes/            # Custom nodes（納入 git）
+│   └── models/                  # 額外的 models 目錄（不納入 git）
+│
+├── comfyui_prod/                # Prod 環境資料目錄
+│   ├── ComfyUI/
+│   │   ├── main.py
+│   │   ├── models/              # 與 dev 共享（不納入 git）
+│   │   ├── input/
+│   │   ├── output/
+│   │   └── user/                # User workflows
+│   ├── custom_nodes/            # Custom nodes（納入 git）
+│   └── models/                  # 與 dev 共享（不納入 git）
+│
+└── DEPLOYMENT.md                # 部署指南
 ```
 
-## 🎯 服務說明
+## 🏗️ 系統架構
 
-### **comfyui-engine** - ComfyUI 核心引擎
+### 整體架構圖
 
-ComfyUI AI 引擎的基礎設施，提供 GPU 運算和 Workflow 執行能力。
-
-**服務：**
-- `comfyui-dev`: 開發版本 (Port 8188)
-- `comfyui-nightly`: 穩定版本 (Port 8189) ⭐ 推薦使用
-
-**網路：**
-- 網路名稱: `comfyui_network`
-- 子網段: `192.168.100.0/24`（避免 VPN 衝突）
-
-**啟動：**
-```bash
-cd comfyui-engine
-docker compose up -d comfyui-nightly
+```
+┌─────────────────────────────────────────────────────────────┐
+│                    Host Machine (192.168.7.212)             │
+├─────────────────────────────────────────────────────────────┤
+│                                                               │
+│  ┌─────────────────────┐         ┌─────────────────────┐   │
+│  │  Dev Service        │         │  Prod Service       │   │
+│  │  :8096              │         │  :8097              │   │
+│  │  ┌───────────────┐  │         │  ┌───────────────┐  │   │
+│  │  │ FastAPI       │  │         │  │ FastAPI       │  │   │
+│  │  │ + Frontend    │  │         │  │ + Frontend    │  │   │
+│  │  │ + Workflows   │  │         │  │ + Workflows   │  │   │
+│  │  └───────┬───────┘  │         │  └───────┬───────┘  │   │
+│  └──────────┼──────────┘         └──────────┼──────────┘   │
+│             │                               │               │
+│             │ comfyui-dev:8188              │ comfyui-test:8188
+│             ▼                               ▼               │
+│  ┌──────────────────────┐      ┌──────────────────────┐   │
+│  │  Dev Engine          │      │  Prod Engine         │   │
+│  │  :8189               │      │  :8190               │   │
+│  │  ┌────────────────┐  │      │  ┌────────────────┐  │   │
+│  │  │ ComfyUI Core   │  │      │  │ ComfyUI Core   │  │   │
+│  │  │ Custom Nodes   │  │      │  │ Custom Nodes   │  │   │
+│  │  └────────────────┘  │      │  └────────────────┘  │   │
+│  └──────────┬───────────┘      └──────────┬───────────┘   │
+│             │                              │               │
+│             ▼                              ▼               │
+│  ┌──────────────────────────────────────────────────────┐  │
+│  │              Data Layer (File System)                │  │
+│  │  ┌──────────────────┐    ┌──────────────────┐       │  │
+│  │  │ comfyui_dev/     │    │ comfyui_prod/    │       │  │
+│  │  │ - ComfyUI/       │    │ - ComfyUI/       │       │  │
+│  │  │ - custom_nodes/  │    │ - custom_nodes/  │       │  │
+│  │  │ - models/        │◄───┤ (shared models)  │       │  │
+│  │  │ - input/output/  │    │ - input/output/  │       │  │
+│  │  └──────────────────┘    └──────────────────┘       │  │
+│  └──────────────────────────────────────────────────────┘  │
+└─────────────────────────────────────────────────────────────┘
 ```
 
----
+### 服務端口
 
-### **video-service** - 統一影片生成 API 服務
+| 服務 | 端口 | 用途 | 連接到 |
+|------|------|------|--------|
+| Dev Service | 8096 | 開發測試 API | Dev Engine (8189) |
+| Prod Service | 8097 | 生產環境 API | Prod Engine (8190) |
+| Dev Engine | 8189 | ComfyUI 開發環境 | comfyui_dev/ |
+| Prod Engine | 8190 | ComfyUI 生產環境 | comfyui_prod/ |
 
-提供友好的 REST API 和 Web 界面，統一處理多種影片生成需求。
+### Network Aliases
 
-**功能：**
-- ✅ **V1 API**: Wan-Animate 舞蹈動畫生成
-- ✅ **V2 API**: OVI 文字轉影片生成
-- ✅ PostgreSQL 資料庫支援
-- ✅ Keycloak 身份認證
-- ✅ 多版本 Workflow Mapper
-
-**服務 Port：**
-- API 服務: `8097`
-- PostgreSQL: `5433`
-- Keycloak: `8084`
-
-**啟動：**
-```bash
-cd video-service
-docker compose up -d
-```
-
-**API 端點：**
-- V1 (Wan-Animate): `POST http://localhost:8097/api/v1/generate`
-- V2 (OVI): `POST http://localhost:8097/api/v2/generate`
-- 測試界面: `http://localhost:8097/`
-
----
+- **Dev Engine**: `comfyui-dev`
+- **Prod Engine**: `comfyui-prod`, `comfyui-test` (向後兼容)
+- **Network**: `comfyui_data_comfyui_network` (192.168.100.0/24)
 
 ## 🚀 快速開始
 
-### **完整部署流程**
+### 前置需求
+
+- Docker & Docker Compose
+- NVIDIA GPU + NVIDIA Container Toolkit
+- 至少 100GB 可用磁碟空間（用於 models）
+- 至少 16GB RAM
+
+### 1. Clone 專案
 
 ```bash
-# 1. 啟動 ComfyUI 引擎
-cd /home/buck.hsu@SUNSYS/comfyui/comfyui-engine
-docker compose up -d comfyui-nightly
+git clone <your-repo-url>
+cd <project-root>
+```
 
-# 2. 等待 ComfyUI 啟動完成（約 30 秒）
-docker logs -f comfyui-nightly
+### 2. 準備資料目錄
 
-# 3. 啟動影片服務
-cd /home/buck.hsu@SUNSYS/comfyui/video-service
+專案已包含 `comfyui_dev` 和 `comfyui_prod` 目錄結構，ComfyUI 程式碼和 custom_nodes 已在 git 中。
+
+只需下載 models（models 檔案太大，不在 git 中）：
+
+```bash
+# 進入專案目錄
+cd comfyui-platform
+
+# 下載 models 到對應目錄
+# 詳細清單請參考 MODELS.md
+```
+
+### 3. 設定環境變數
+
+**ComfyUI Engine**:
+```bash
+cd comfyui/comfyui-engine
+cp .env.example .env
+# 編輯 .env，設定實際路徑
+```
+
+**Video Service**:
+```bash
+cd comfyui-video-service
+cp .env.example .env
+# 編輯 .env，設定實際路徑和 IP
+```
+
+### 4. 啟動服務
+
+```bash
+# 啟動 ComfyUI Engines
+cd comfyui/comfyui-engine
 docker compose up -d
 
-# 4. 檢查服務狀態
-docker ps | grep comfyui
+# 啟動 Video Services
+cd comfyui-video-service
+docker compose up -d                          # Dev (8096)
+docker compose -f docker-compose.prod.yml up -d  # Prod (8097)
 ```
 
-### **驗證部署**
+### 5. 訪問服務
+
+- **Dev Service**: http://YOUR_IP:8096
+- **Prod Service**: http://YOUR_IP:8097
+- **Dev Engine**: http://YOUR_IP:8189
+- **Prod Engine**: http://YOUR_IP:8190
+
+## 🎯 功能特性
+
+### Animate Dance
+- 將靜態圖片轉換為跳舞影片
+- 支援自訂舞蹈動作參考影片
+- 建議圖片尺寸：480 × 832 (9:16)
+
+### Human Dance (SteadyDancer)
+- 生成人物跳舞影片
+- 更穩定的人物動作
+- 建議圖片尺寸：720 × 1280 (9:16)
+
+## 🔧 開發指南
+
+### 修改 Workflow
+
+Workflow 模板位於 `comfyui-video-service/workflow-templates/`:
+- `wan-animate.json` - Animate Dance workflow
+- `SteadyDancer.json` - Human Dance workflow
+
+修改後重啟 service 即可生效。
+
+### 新增 Custom Nodes
+
+1. 在 `comfyui_dev/custom_nodes/` 或 `comfyui_prod/custom_nodes/` 安裝
+2. 如需新增 Python 依賴，更新對應的 Dockerfile
+3. 重建 Docker image
+4. 重啟 container
+
+### 同步 Dev 和 Prod 環境
 
 ```bash
-# 檢查 ComfyUI 引擎
-curl http://localhost:8189/system_stats
+# 同步 custom nodes
+rsync -av ~/comfyui_prod/custom_nodes/ ~/comfyui_dev/custom_nodes/
 
-# 檢查影片服務
-curl http://localhost:8097/health
-
-# 檢查網路連接
-docker network inspect comfyui_network
+# 同步 workflows
+rsync -av ~/comfyui_prod/ComfyUI/user/default/workflows/ \
+          ~/comfyui_dev/ComfyUI/user/default/workflows/
 ```
 
----
+## 📦 Models 管理
 
-## 🔄 服務架構
+### Models 位置
 
-```
-┌─────────────────────────────────────────┐
-│  comfyui-engine/                        │
-│  ┌──────────────────────────────────┐   │
-│  │ comfyui-nightly (8189)           │   │  ← GPU 運算
-│  │ - AI 模型載入                     │   │
-│  │ - Workflow 執行                  │   │
-│  └──────────────────────────────────┘   │
-│        ↑ network: comfyui_network       │
-└────────┼────────────────────────────────┘
-         │
-         │ (API 呼叫)
-         │
-┌────────┴────────────────────────────────┐
-│  video-service/                         │
-│  ┌──────────────────────────────────┐   │
-│  │ API Service (8097)               │   │  ← 業務邏輯
-│  │ - V1: Wan-Animate                │   │
-│  │ - V2: OVI                        │   │
-│  │ - 使用者認證                      │   │
-│  │ - 任務管理                        │   │
-│  └──────────────────────────────────┘   │
-│  ┌──────────────────────────────────┐   │
-│  │ PostgreSQL (5433)                │   │  ← 資料儲存
-│  └──────────────────────────────────┘   │
-│  ┌──────────────────────────────────┐   │
-│  │ Keycloak (8084)                  │   │  ← 身份認證
-│  └──────────────────────────────────┘   │
-└─────────────────────────────────────────┘
-```
+- Dev: `~/comfyui_dev/models/`
+- Prod: `~/comfyui_prod/models/` (共享 dev 的 models)
 
----
+### 新增 Models
 
-## 📊 Port 分配表
+1. 下載 model 檔案到對應目錄
+2. 重啟 ComfyUI engine (如需要)
+3. 在 workflow 中引用新 model
 
-| 服務 | Port | 說明 |
-|------|------|------|
-| ComfyUI Dev | 8188 | 開發版 ComfyUI |
-| ComfyUI Nightly | 8189 | 穩定版 ComfyUI ⭐ |
-| Video API | 8097 | 影片生成 API |
-| PostgreSQL | 5433 | 資料庫 |
-| Keycloak | 8084 | 身份認證 |
+## 🔄 更新與維護
 
----
-
-## 🔧 維護指令
-
-### **查看日誌**
-```bash
-# ComfyUI 引擎
-docker logs -f comfyui-nightly
-
-# 影片服務
-docker logs -f comfyui-video-service-ovi
-```
-
-### **重啟服務**
-```bash
-# 重啟 ComfyUI
-cd comfyui-engine
-docker compose restart comfyui-nightly
-
-# 重啟影片服務
-cd video-service
-docker compose restart
-```
-
-### **停止服務**
-```bash
-# 停止所有服務
-cd video-service && docker compose down
-cd ../comfyui-engine && docker compose down
-```
-
----
-
-## 📝 開發說明
-
-### **修改程式碼**
-
-video-service 支援程式碼熱更新：
-```bash
-# 修改 backend 或 frontend 程式碼
-# 變更會自動同步到容器內
-```
-
-### **資料庫遷移**
+### 更新 ComfyUI
 
 ```bash
-# 進入容器
-docker exec -it comfyui-video-service-ovi bash
+cd ~/comfyui_dev/ComfyUI
+git pull
 
-# 執行遷移
-alembic upgrade head
+cd ~/comfyui_prod/ComfyUI
+git pull
 ```
 
----
+### 更新 Docker Images
 
-## 🔗 相關連結
+```bash
+cd comfyui/comfyui-engine
+docker compose build
+docker compose up -d
+```
 
-- ComfyUI 官方: https://github.com/comfyanonymous/ComfyUI
-- GitLab Repo: git@gitlab.owgps.net:lmm/animate_dance.git
+### 備份重要資料
 
----
+建議定期備份：
+- `~/comfyui_*/custom_nodes/`
+- `~/comfyui_*/ComfyUI/user/`
+- Workflow templates
+- 環境變數檔案
 
-## 📜 版本歷史
+## 🐛 故障排除
 
-- **2025-12-29**: 重構目錄結構，移除 animate-dance-service，整合為統一服務
-- **2025-12-08**: 新增 OVI 支援、資料庫、認證系統
-- **2025-11-xx**: 初始 Monorepo 建立
+### Container 無法啟動
+1. 檢查 `.env` 路徑設定
+2. 確認資料目錄存在
+3. 查看 container 日誌：`docker logs <container-name>`
+
+### Custom Nodes 載入失敗
+1. 檢查 Python 依賴是否安裝
+2. 查看 ComfyUI 日誌
+3. 確認 custom nodes 版本相容性
+
+### 任務執行失敗
+1. 檢查 workflow JSON 格式
+2. 確認 models 已下載
+3. 查看 ComfyUI engine 日誌
+
+### Dev 和 Prod 環境混淆
+- Dev Service (8096) → Dev Engine (8189)
+- Prod Service (8097) → Prod Engine (8190)
+- 檢查環境變數 `COMFYUI_URL` 設定
+
+## 📚 相關文檔
+
+- [ComfyUI Engine README](comfyui/comfyui-engine/README.md)
+- [Video Service README](comfyui-video-service/README.md)
+- [部署指南](DEPLOYMENT.md)
+- [Models 和 Custom Nodes 清單](MODELS.md)
+- [交接檢查清單](CHECKLIST.md)
+
+## 🔐 安全注意事項
+
+1. **環境變數**: `.env` 檔案包含敏感資訊，不要提交到 git
+2. **Keycloak Secret**: 妥善保管 `KEYCLOAK_CLIENT_SECRET`
+3. **Database**: 生產環境使用強密碼
+4. **Network**: 適當設定防火牆規則
+
+## 📝 授權
+
+請根據專案需求添加授權資訊。
+
+## 🤝 貢獻
+
+歡迎提交 Issue 和 Pull Request。
+
+## 📧 聯絡方式
+
+請根據專案需求添加聯絡資訊。

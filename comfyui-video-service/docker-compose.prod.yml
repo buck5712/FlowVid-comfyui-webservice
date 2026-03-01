@@ -1,0 +1,57 @@
+# ============================================================================
+# Production Configuration (獨立 Container)
+# ============================================================================
+# 使用方式：
+#   啟動 Production (8097)：
+#     docker compose -f docker-compose.prod.yml up -d
+#
+#   同時啟動 Dev (8096) + Production (8097)：
+#     docker compose up -d
+#     docker compose -f docker-compose.prod.yml up -d
+#
+#   只啟動 Dev (8096)：
+#     docker compose up -d
+# ============================================================================
+
+version: '3.8'
+
+services:
+  comfyui-video-service-prod:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: comfyui-video-service-prod
+    ports:
+      - "8097:8096"  # 外部 8097 port 對應 container 內部 8096
+    volumes:
+      # Production 環境：只掛載 data volumes，不掛載 code（避免開發影響線上）
+      # 使用環境變數 COMFYUI_PROD_DATA_DIR（必須在 .env 中設定）
+      - ${COMFYUI_PROD_DATA_DIR}/input:/app/comfyui_input:rw
+      - ${COMFYUI_PROD_DATA_DIR}/output:/app/comfyui_output:ro
+    environment:
+      # ComfyUI Backend
+      - COMFYUI_URL=http://comfyui-test:8188
+      - COMFYUI_PUBLIC_URL=${COMFYUI_PUBLIC_URL:-http://localhost:8190}
+      - COMFYUI_WS_URL=ws://comfyui-test:8188/ws
+      # API Settings
+      - API_HOST=0.0.0.0
+      - API_PORT=8096
+      - DEBUG=false
+      - LOG_LEVEL=INFO
+      # ComfyUI Directories
+      - COMFYUI_INPUT_DIR=/app/comfyui_input
+      - COMFYUI_OUTPUT_DIR=/app/comfyui_output
+      # Database
+      - DATABASE_URL=postgresql://ovi_user:ovi_password@ovi-postgres:5432/ovi_db
+      # Keycloak
+      - KEYCLOAK_URL=http://ovi-keycloak:8080
+      - KEYCLOAK_REALM=ovi-realm
+      - KEYCLOAK_CLIENT_ID=ovi-backend
+      - KEYCLOAK_CLIENT_SECRET=${KEYCLOAK_CLIENT_SECRET}
+    networks:
+      - comfyui_data_comfyui_network
+    restart: unless-stopped
+
+networks:
+  comfyui_data_comfyui_network:
+    external: true

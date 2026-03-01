@@ -1,0 +1,47 @@
+version: '3.8'
+
+services:
+  comfyui-video-service-dev:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: comfyui-video-service-dev
+    ports:
+      - "8096:8096"
+    volumes:
+      # 掛載 ComfyUI input 目錄（用於檔案上傳）
+      # 使用環境變數 COMFYUI_DATA_DIR（必須在 .env 中設定）
+      - ${COMFYUI_DATA_DIR}/input:/app/comfyui_input:rw
+      # 掛載 ComfyUI output 目錄（用於讀取結果）
+      - ${COMFYUI_DATA_DIR}/output:/app/comfyui_output:ro
+      # 開發掛載：程式碼即時更新
+      - ./backend:/app/backend
+      - ./frontend:/app/frontend
+    environment:
+      # Dev 環境使用 comfyui-dev (Dev Engine, port 8189)
+      - COMFYUI_URL=http://comfyui-dev:8188
+      # 外部訪問 URL（給前端瀏覽器使用，需在 .env 設定）
+      - COMFYUI_PUBLIC_URL=${COMFYUI_PUBLIC_URL:-http://localhost:8189}
+      - COMFYUI_WS_URL=ws://comfyui-dev:8188/ws
+      - API_HOST=0.0.0.0
+      - API_PORT=8096
+      - DEBUG=false
+      - LOG_LEVEL=INFO
+      # ComfyUI 目錄路徑（container 內的掛載路徑）
+      - COMFYUI_INPUT_DIR=/app/comfyui_input
+      - COMFYUI_OUTPUT_DIR=/app/comfyui_output
+      # Database Config
+      - DATABASE_URL=postgresql://ovi_user:ovi_password@ovi-postgres:5432/ovi_db
+      # Keycloak Config
+      - KEYCLOAK_URL=http://ovi-keycloak:8080
+      - KEYCLOAK_REALM=ovi-realm
+      - KEYCLOAK_CLIENT_ID=ovi-backend
+      - KEYCLOAK_CLIENT_SECRET=${KEYCLOAK_CLIENT_SECRET}
+    networks:
+      - comfyui_network
+    restart: unless-stopped
+
+networks:
+  comfyui_network:
+    external: true
+    name: comfyui_data_comfyui_network

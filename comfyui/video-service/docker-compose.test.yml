@@ -1,0 +1,62 @@
+version: '3.8'
+
+services:
+  video-service-test:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: video-service-test
+    ports:
+      - "8098:8098"  # 測試 port
+    volumes:
+      # 使用測試環境的 ComfyUI 目錄
+      - /home/buck.hsu@SUNSYS/comfyui_data_test/ComfyUI/input:/app/comfyui_input:rw
+      - /home/buck.hsu@SUNSYS/comfyui_data_test/ComfyUI/output:/app/comfyui_output:ro
+      # 程式碼掛載
+      - ./backend:/app/backend
+      - ./frontend:/app/frontend
+    environment:
+      # 連接到測試 ComfyUI
+      - COMFYUI_URL=http://comfyui-test:8188
+      - COMFYUI_PUBLIC_URL=http://192.168.7.212:8190
+      - COMFYUI_WS_URL=ws://comfyui-test:8188/ws
+      - API_HOST=0.0.0.0
+      - API_PORT=8098
+      - DEBUG=true  # 測試環境開啟 debug
+      - LOG_LEVEL=DEBUG
+      # ComfyUI 目錄路徑
+      - COMFYUI_INPUT_DIR=/app/comfyui_input
+      - COMFYUI_OUTPUT_DIR=/app/comfyui_output
+      # 測試資料庫
+      - DATABASE_URL=postgresql://test_user:test_password@test-postgres:5432/test_db
+      # Keycloak（可以共用或獨立）
+      - KEYCLOAK_URL=http://ovi-keycloak:8080
+      - KEYCLOAK_REALM=ovi-realm
+      - KEYCLOAK_CLIENT_ID=ovi-backend
+    networks:
+      - comfyui_network
+    depends_on:
+      - test-postgres
+      - comfyui-test
+    restart: unless-stopped
+
+  test-postgres:
+    image: postgres:15
+    container_name: test-postgres
+    ports:
+      - "5434:5432"  # 測試 port
+    environment:
+      - POSTGRES_USER=test_user
+      - POSTGRES_PASSWORD=test_password
+      - POSTGRES_DB=test_db
+    volumes:
+      - ./test_postgres_data:/var/lib/postgresql/data
+    networks:
+      - comfyui_network
+    restart: unless-stopped
+
+networks:
+  comfyui_network:
+    external: true
+    name: comfyui_data_comfyui_network
+
