@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+
+# Environment
+.env
+.env.*
+
+# Data directories (host-mounted, not needed in image)
+postgres_data/
+keycloak_data/
+
+# Dev scripts
+scripts/
+
+# Git
+.git/
+.gitignore
+
+# Docs
+*.md
+
+# Editor
+.vscode/
+.idea/

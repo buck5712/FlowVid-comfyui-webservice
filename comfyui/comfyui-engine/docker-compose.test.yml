@@ -1,0 +1,32 @@
+version: '3.8'
+
+services:
+  comfyui-test:
+    build:
+      context: .
+      dockerfile: Dockerfile.nightly
+    container_name: comfyui-test
+    ports:
+      - "8190:8188"  # 測試 port
+    volumes:
+      - /home/buck.hsu@SUNSYS/comfyui_data_test:/root  # 獨立測試資料
+      - /home/buck.hsu@SUNSYS/comfyui_data/models:/root/models:ro  # 共用 models (唯讀)
+      - /home/buck.hsu@SUNSYS/comfyui_data/ComfyUI/models:/root/ComfyUI/models:ro  # 共用 ComfyUI/models (唯讀)
+    environment:
+      - CLI_ARGS=--listen 0.0.0.0
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    restart: unless-stopped
+    networks:
+      - comfyui_network
+
+networks:
+  comfyui_network:
+    external: true
+    name: comfyui_data_comfyui_network  # 使用現有網路
+

@@ -1,0 +1,26 @@
+# Models 目錄（檔案過大，不納入 git）
+models/
+ComfyUI/models/
+
+# Temporary 和 output 檔案
+ComfyUI/input/*
+ComfyUI/output/*
+ComfyUI/temp/*
+
+# 保留目錄結構
+!ComfyUI/input/.gitkeep
+!ComfyUI/output/.gitkeep
+!ComfyUI/temp/.gitkeep
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Logs
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db

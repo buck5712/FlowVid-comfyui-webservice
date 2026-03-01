@@ -1,0 +1,61 @@
+version: '3.8'
+
+services:
+  comfyui-prod-engine:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: comfyui-prod-engine
+    ports:
+      - "8190:8188"
+    volumes:
+      # Production ComfyUI 程式碼和資料（必須在 .env 中設定 COMFYUI_PROD_DIR）
+      - ${COMFYUI_PROD_DIR}:/root:rw
+      # 共享 models 目錄（節省空間，從 dev 環境共享）
+      - ${COMFYUI_DEV_DIR}/models:/root/models:ro
+      - ${COMFYUI_DEV_DIR}/ComfyUI/models:/root/ComfyUI/models:ro
+    environment:
+      - CLI_ARGS=--listen 0.0.0.0
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    restart: unless-stopped
+    networks:
+      comfyui_network:
+        aliases:
+          - comfyui-prod
+          - comfyui-test
+
+  comfyui-dev-engine:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    container_name: comfyui-dev-engine
+    ports:
+      - "8189:8188"
+    volumes:
+      # Dev ComfyUI 程式碼和資料（必須在 .env 中設定 COMFYUI_DEV_DIR）
+      - ${COMFYUI_DEV_DIR}:/root:rw
+    environment:
+      - CLI_ARGS=--listen 0.0.0.0
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    restart: unless-stopped
+    networks:
+      comfyui_network:
+        aliases:
+          - comfyui-dev
+
+networks:
+  comfyui_network:
+    external: true
+    name: comfyui_data_comfyui_network
