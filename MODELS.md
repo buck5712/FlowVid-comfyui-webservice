@@ -29,49 +29,107 @@ comfyui_prod/
 └── models/                  # 與 dev 共享
 ```
 
-## 🎯 必要的 Models
+## 🎯 必要的 Models（依 Workflow 對照）
 
-### Checkpoints
+以下清單由 `comfyui-video-service/workflow-templates/` 內實際使用的節點彙整而來。
 
-放置位置：`comfyui_dev/ComfyUI/models/checkpoints/`
+---
 
-| Model 名稱 | 用途 | 大小 | 下載連結 |
-|-----------|------|------|---------|
-| 待補充 | Animate Dance | ~GB | 待補充 |
-| 待補充 | Human Dance | ~GB | 待補充 |
+### Workflow: `wan-animate.json`（Animate Dance）
 
-### VAE
+| 類型 | 檔案名稱 | 建議放置目錄 | 對應節點 |
+|------|----------|--------------|----------|
+| **WanVideo 主模型** | `WanAnimate/Wan2_2-Animate-14B_fp8_e4m3fn_scaled_KJ.safetensors` | `loras/` 或專案 Wan 模型目錄 | WanVideoModelLoader |
+| **VAE** | `wan_2.1_vae.safetensors` | `vae/` | WanVideoVAELoader |
+| **LoRA** | `WanAnimate/WanAnimate_relight_lora_fp16.safetensors` | `loras/WanAnimate/` | WanVideoLoraSelectMulti |
+| **LoRA** | `WanAnimate/wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors` | `loras/WanAnimate/` | WanVideoLoraSelectMulti |
+| **LoRA** | `WanAnimate/lightx2v_T2V_14B_cfg_step_distill_v2_lora_rank256_bf16.safetensors` | `loras/WanAnimate/` | WanVideoLoraSelectMulti |
+| **LoRA** | `WanAnimate/Wan2.2-Fun-A14B-InP-low-noise-HPS2.1.safetensors` | `loras/WanAnimate/` | WanVideoLoraSelectMulti |
+| **Text Encoder** | `umt5-xxl-enc-bf16.safetensors` | 依 WanVideo 節點說明（多為專用目錄） | WanVideoTextEncodeCached |
+| **CLIP Vision** | `clip_vision_h.safetensors` | `clip_vision/` | CLIPVisionLoader |
+| **Segmentation** | `SeC-4B-fp16.safetensors` | SeC custom node 指定目錄 | SeCModelLoader |
+| **Caption** | `Florence-2-base-PromptGen-v1.5` | Florence2 節點 / Hugging Face 快取 | Florence2ModelLoader |
+| **Pose / Detection** | `yolox_l.torchscript.pt` | ControlNet aux / DWPose 節點目錄 | DWPreprocessor (bbox_detector) |
+| **Pose / Detection** | `dw-ll_ucoco_384_bs5.torchscript.pt` | ControlNet aux / DWPose 節點目錄 | DWPreprocessor (pose_estimator) |
 
-放置位置：`comfyui_dev/ComfyUI/models/vae/`
+---
 
-| Model 名稱 | 用途 | 大小 | 下載連結 |
-|-----------|------|------|---------|
-| 待補充 | VAE 解碼 | ~GB | 待補充 |
+### Workflow: `SteadyDancer.json`（Human Dance / SteadyDancer）
 
-### LoRA
+| 類型 | 檔案名稱 | 建議放置目錄 | 對應節點 |
+|------|----------|--------------|----------|
+| **WanVideo 主模型** | `WanVideo/Wan21_SteadyDancer_fp8_e4m3fn_scaled_KJ.safetensors` | `loras/` 或專案 Wan 模型目錄 | WanVideoModelLoader |
+| **VAE** | `wan_2.1_vae.safetensors` | `vae/` | WanVideoVAELoader |
+| **LoRA** | `Wan/lightx2v_I2V_14B_480p_cfg_step_distill_rank256_bf16.safetensors` | `loras/Wan/` | WanVideoLoraSelect |
+| **Text Encoder** | `umt5-xxl-enc-bf16.safetensors` | 依 WanVideo 節點說明 | WanVideoTextEncodeCached |
+| **CLIP Vision** | `clip_vision_h.safetensors` | `clip_vision/` | CLIPVisionLoader |
+| **ONNX Pose** | `vitpose_h_wholebody_model.onnx` | ONNX Detection 節點目錄 | OnnxDetectionModelLoader |
+| **ONNX YOLO** | `yolo_model/yolov10m.onnx` | ONNX Detection 節點目錄（子目錄 `yolo_model/`） | OnnxDetectionModelLoader |
+| **VAE (Qwen)** | `qwen_image_vae.safetensors` | `vae/` | VAELoader |
+| **CLIP (Qwen)** | `qwen_2.5_vl_7b_fp8_scaled.safetensors` | `clip/` | CLIPLoader |
+| **ControlNet** | `Qwen-Image-InstantX-ControlNet-Union.safetensors` | `controlnet/` | ControlNetLoader |
+| **UNet** | `Qwen-Image-Edit-2509_fp8_e4m3fn.safetensors` | `unet/` | UNETLoader |
+| **LoRA (Qwen)** | `qwen/Qwen-Image-Edit-2509-Lightning-4steps-V1.0-fp32.safetensors` | `loras/qwen/` | LoraLoaderModelOnly |
 
-放置位置：`comfyui_dev/ComfyUI/models/loras/`
+---
 
-| Model 名稱 | 用途 | 大小 | 下載連結 |
-|-----------|------|------|---------|
-| lightx2v_I2V_14B_480p_cfg_step_distill_rank256_bf16 | Animate Dance | ~GB | 待補充 |
-| 待補充 | Human Dance | ~GB | 待補充 |
+### 依類型彙總（方便按目錄下載）
 
-### ControlNet
+#### Checkpoints / Wan 主模型（依 custom node 或 `models/` 約定）
 
-放置位置：`comfyui_dev/ComfyUI/models/controlnet/`
+| Model 名稱 | 使用 Workflow | 說明 |
+|-----------|----------------|------|
+| `WanVideo/Wan21_SteadyDancer_fp8_e4m3fn_scaled_KJ.safetensors` | SteadyDancer | Human Dance 主模型 |
+| `WanAnimate/Wan2_2-Animate-14B_fp8_e4m3fn_scaled_KJ.safetensors` | wan-animate | Animate Dance 主模型 |
 
-| Model 名稱 | 用途 | 大小 | 下載連結 |
-|-----------|------|------|---------|
-| 待補充 | Pose Control | ~GB | 待補充 |
+#### VAE（放置於 `comfyui_dev/ComfyUI/models/vae/`）
 
-### 其他 Models
+| Model 名稱 | 使用 Workflow |
+|-----------|----------------|
+| `wan_2.1_vae.safetensors` | wan-animate, SteadyDancer |
+| `qwen_image_vae.safetensors` | SteadyDancer（Qwen 圖像編輯） |
 
-放置位置：`comfyui_dev/models/`
+#### LoRA（放置於 `comfyui_dev/ComfyUI/models/loras/`，子目錄如 `Wan/`、`WanAnimate/`、`qwen/`）
 
-| Model 名稱 | 用途 | 大小 | 下載連結 |
-|-----------|------|------|---------|
-| 待補充 | 待補充 | ~GB | 待補充 |
+| Model 名稱 | 使用 Workflow |
+|-----------|----------------|
+| `Wan/lightx2v_I2V_14B_480p_cfg_step_distill_rank256_bf16.safetensors` | SteadyDancer |
+| `WanAnimate/WanAnimate_relight_lora_fp16.safetensors` | wan-animate |
+| `WanAnimate/wan2.2_i2v_lightx2v_4steps_lora_v1_low_noise.safetensors` | wan-animate |
+| `WanAnimate/lightx2v_T2V_14B_cfg_step_distill_v2_lora_rank256_bf16.safetensors` | wan-animate |
+| `WanAnimate/Wan2.2-Fun-A14B-InP-low-noise-HPS2.1.safetensors` | wan-animate |
+| `qwen/Qwen-Image-Edit-2509-Lightning-4steps-V1.0-fp32.safetensors` | SteadyDancer |
+
+#### CLIP / CLIP Vision（放置於 `clip/`、`clip_vision/`）
+
+| Model 名稱 | 使用 Workflow |
+|-----------|----------------|
+| `clip_vision_h.safetensors` | wan-animate, SteadyDancer |
+| `qwen_2.5_vl_7b_fp8_scaled.safetensors` | SteadyDancer |
+
+#### ControlNet / UNet（放置於 `controlnet/`、`unet/`）
+
+| Model 名稱 | 使用 Workflow |
+|-----------|----------------|
+| `Qwen-Image-InstantX-ControlNet-Union.safetensors` | SteadyDancer |
+| `Qwen-Image-Edit-2509_fp8_e4m3fn.safetensors` | SteadyDancer（UNet） |
+
+#### Text Encoder（依 WanVideo / custom node 文件）
+
+| Model 名稱 | 使用 Workflow |
+|-----------|----------------|
+| `umt5-xxl-enc-bf16.safetensors` | wan-animate, SteadyDancer |
+
+#### 其他（Custom Nodes 指定路徑）
+
+| Model 名稱 | 使用 Workflow | 備註 |
+|-----------|----------------|------|
+| `vitpose_h_wholebody_model.onnx` | SteadyDancer | ViTPose，ONNX 節點目錄 |
+| `yolo_model/yolov10m.onnx` | SteadyDancer | YOLO，ONNX 節點目錄 |
+| `SeC-4B-fp16.safetensors` | wan-animate | SeC 影片分割 |
+| `Florence-2-base-PromptGen-v1.5` | wan-animate | Florence2 標題生成 |
+| `yolox_l.torchscript.pt` | wan-animate | DWPose bbox |
+| `dw-ll_ucoco_384_bs5.torchscript.pt` | wan-animate | DWPose pose |
 
 ## 🔧 Custom Nodes 清單
 
@@ -219,12 +277,11 @@ docker logs comfyui-dev-engine 2>&1 | grep "Import times"
 
 ## 📝 更新此文檔
 
-當新增或移除 models/custom nodes 時，請更新此文檔：
+當新增或變更 workflow 時，請同步更新此文檔：
 
-1. 在對應的表格中新增/移除項目
-2. 更新磁碟空間需求
-3. 提交到 git
-
----
-
-**注意**: 本文檔中標註「待補充」的項目需要根據實際使用的 models 填寫完整資訊。
+1. 開啟 `comfyui-video-service/workflow-templates/*.json`，搜尋 `model`、`model_name`、`clip_name`、`vae`、`lora`、`control_net_name`、`unet_name` 等欄位，列出實際用到的檔案。
+2. 在「Workflow: xxx」表格中新增或修正該 workflow 的模型清單。
+3. 在「依類型彙總」中補上新型號或新路徑。
+4. 若有新目錄或 custom node 專用路徑，在「建議放置目錄」或備註中說明。
+5. 更新磁碟空間需求（若有必要）。
+6. 提交到 git。
