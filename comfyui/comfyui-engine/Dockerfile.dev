@@ -60,7 +60,7 @@ RUN pip install --no-cache-dir \
     pydantic-settings \
     torchsde \
     einops \
-    transformers>=4.28.1 \
+    transformers==5.2.0 \
     safetensors>=0.3.0 \
     aiohttp \
     pyyaml \
@@ -126,6 +126,20 @@ RUN pip install --no-cache-dir \
     future \
     loguru \
     PyMatting
+
+# 預裝 compel（防止 smZNodes runtime 自動安裝觸發 transformers 降級）
+RUN pip install --no-cache-dir compel
+
+# 安裝 face/segment 相關套件（Impact-Pack, ReActor, PuLID, InstantID, FaceAnalysis）
+RUN pip install --no-cache-dir \
+    insightface \
+    segment_anything \
+    pynvml \
+    facexlib \
+    open_clip_torch
+
+# compel/insightface 等套件會把 transformers 降級，最後強制裝回正確版本
+RUN pip install --no-cache-dir --force-reinstall transformers==5.2.0
 
 # 設置 GPU 架構 (A100 的計算能力是 8.0)
 ENV TORCH_CUDA_ARCH_LIST="8.0"
