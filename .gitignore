@@ -12,5 +12,10 @@
 **/input/
 **/output/
 **/temp/
-**/models/
+
+# 只排除存放大型模型權重的頂層 models 目錄，不影響 custom nodes 裡的程式碼
+comfyui_dev/models/
+comfyui_dev/ComfyUI/models/
+comfyui_prod/models/
+comfyui_prod/ComfyUI/models/
 
