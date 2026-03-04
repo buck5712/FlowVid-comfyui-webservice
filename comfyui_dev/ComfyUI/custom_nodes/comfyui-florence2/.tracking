@@ -7,5 +7,6 @@ __init__.py
 configuration_florence2.py
 modeling_florence2.py
 nodes.py
+processing_florence2.py
 pyproject.toml
 requirements.txt

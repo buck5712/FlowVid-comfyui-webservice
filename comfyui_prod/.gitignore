@@ -1,6 +1,7 @@
 # Models 目錄（檔案過大，不納入 git）
-models/
-ComfyUI/models/
+# 前面加 / 限制只匹配 comfyui_prod 下的頂層，避免誤排除 custom nodes 裡的 models/ 程式碼
+/models/
+/ComfyUI/models/
 
 # Temporary 和 output 檔案
 ComfyUI/input/*

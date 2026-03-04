@@ -1,9 +1,7 @@
 # Models 目錄（檔案過大，不納入 git）
-models/
-ComfyUI/models/
-# 例外：comfy.ldm.models 是 Python 套件（程式碼），必須納入版控否則 engine 無法啟動
-!ComfyUI/comfy/ldm/models/
-!ComfyUI/comfy/ldm/models/*.py
+# 前面加 / 限制只匹配 comfyui_dev 下的頂層，避免誤排除 custom nodes 裡的 models/ 程式碼
+/models/
+/ComfyUI/models/
 
 # Temporary 和 output 檔案
 ComfyUI/input/*
