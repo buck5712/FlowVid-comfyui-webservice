@@ -72,7 +72,7 @@ RUN pip install --no-cache-dir \
     spandrel \
     av \
     soundfile \
-    opencv-python
+    opencv-contrib-python
 
 # 安裝額外的套件
 RUN pip install --no-cache-dir pyloudnorm
@@ -115,6 +115,17 @@ RUN pip install --no-cache-dir \
     scikit-image \
     webcolors \
     timm
+
+RUN pip install --no-cache-dir \
+    gguf \
+    peft \
+    onnx \
+    onnxruntime-gpu \
+    blend_modes \
+    colour-science \
+    future \
+    loguru \
+    PyMatting
 
 # 設置 GPU 架構 (A100 的計算能力是 8.0)
 ENV TORCH_CUDA_ARCH_LIST="8.0"
