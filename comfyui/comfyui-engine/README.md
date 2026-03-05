@@ -112,10 +112,26 @@ docker logs comfyui-dev-engine
 - **CUDA**: 12.8
 
 ### 已安裝的套件
-- ComfyUI 核心依賴
-- ComfyUI Manager
-- Custom nodes 常用依賴（accelerate, diffusers, moviepy 等）
-- SageAttention (從源碼編譯)
+
+**ComfyUI 核心**:
+- `comfyui-frontend-package`, `comfyui-embedded-docs`
+- 注意：`comfyui-workflow-templates` 目前未安裝，由 `.local/` 中的舊版前端覆蓋
+
+**AI / ML 框架**:
+- `torch==2.8.0+cu128`, `torchvision`, `torchaudio`
+- `transformers==5.2.0`（版本鎖定，避免 custom nodes 自動降版）
+- `accelerate`, `diffusers`, `compel`
+- `onnx`, `onnxruntime-gpu`, `peft`, `gguf`
+- `SageAttention`（從源碼編譯）
+
+**Custom Nodes 依賴**:
+- `insightface`, `segment_anything`, `facexlib`, `open_clip_torch`
+- `pynvml`, `ultralytics`, `moviepy`, `pyloudnorm`
+- `opencv-contrib-python`（需 contrib 版本，LayerStyle 節點用到 `ximgproc`）
+- `blend_modes`, `colour-science`, `PyMatting`, `scikit-image`
+
+**工具 / 其他**:
+- `GitPython`, `typer`, `rich`, `PyGithub`, `toml`
 
 ## 📦 Models 共享
 
@@ -178,6 +194,15 @@ Network Aliases:
 
 ### Q: Container 啟動失敗？
 A: 檢查 `.env` 中的路徑是否正確存在
+
+### Q: 啟動時顯示 `comfyui-workflow-templates is not installed`？
+A: 這是預期行為。目前 Dockerfile 刻意不安裝 `comfyui-workflow-templates`，
+因為新版前端與該套件不相容會導致 crash。取而代之，透過 `comfyui_dev/.local/` 
+和 `comfyui_prod/.local/` 中的舊版 `comfyui_frontend_package` (1.27.7) 覆蓋 
+Docker image 內的新版前端，讓 ComfyUI 正常運作。
+
+如果在新環境部署時看到前端錯誤 `TypeError: Cannot read properties of undefined (reading 'addEventListener')`，
+請確認 `.local/` 目錄已從 git 正確拉取。
 
 ### Q: Custom nodes 載入失敗？
 A: 檢查 Python 依賴是否安裝，查看 container 日誌
