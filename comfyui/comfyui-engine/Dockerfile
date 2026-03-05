@@ -108,7 +108,7 @@ RUN pip install --no-cache-dir \
     sentencepiece \
     protobuf
 
-# 安裝額外的依賴 (從 comfyui-engine-comfyui-test 反推)
+# 安裝額外的依賴 (custom nodes 所需)
 RUN pip install --no-cache-dir \
     accelerate \
     diffusers \

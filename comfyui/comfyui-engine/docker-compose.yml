@@ -28,7 +28,6 @@ services:
       comfyui_network:
         aliases:
           - comfyui-prod
-          - comfyui-test
 
   comfyui-dev-engine:
     build:

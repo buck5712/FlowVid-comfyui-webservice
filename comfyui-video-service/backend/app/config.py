@@ -21,18 +21,16 @@ class Settings(BaseSettings):
     #    Network: comfyui-engine_comfyui_network
     #    
     #    Production Engine (comfyui-prod-engine):
-    #      - Network alias: comfyui-prod, comfyui-test (向後兼容)
+    #      - Network alias: comfyui-prod
     #      - 內部 port: 8188 / 外部 host port: 8190
     #    
     #    Dev Engine (comfyui-dev-engine):
     #      - Network alias: comfyui-dev
     #      - 內部 port: 8188 / 外部 host port: 8189
-    #
-    #    目前 video-service 使用 "comfyui-test" 連接到 Production Engine
     # ---------------------------------------------------------------------------
-    comfyui_url: str = "http://comfyui-test:8188"        # Container 間通信（使用 network alias）
+    comfyui_url: str = "http://comfyui-prod:8188"        # Container 間通信（使用 network alias）
     comfyui_public_url: str = "http://localhost:8190"     # 外部訪問 URL（前端瀏覽器用，需在 .env 設定實際 IP）
-    comfyui_ws_url: str = "ws://comfyui-test:8188/ws"    # WebSocket（使用 network alias）
+    comfyui_ws_url: str = "ws://comfyui-prod:8188/ws"    # WebSocket（使用 network alias）
 
     # ---------------------------------------------------------------------------
     # API Server

@@ -36,7 +36,7 @@ comfyui-video-service/
 - 使用 `comfyui_dev` 的 input/output 目錄
 
 ### Prod 環境 (Port 8097)
-- 連接到 Prod Engine (`comfyui-test:8188`)
+- 連接到 Prod Engine (`comfyui-prod:8188`)
 - 不掛載程式碼，使用 Docker image 內的程式碼
 - 使用 `comfyui_prod` 的 input/output 目錄
 
@@ -254,7 +254,7 @@ alembic upgrade head
 1. **環境變數**: `.env` 檔案包含敏感資訊，不要提交到 git
 2. **ComfyUI 連接**: 確保連接到正確的 ComfyUI Engine
    - Dev: `comfyui-dev:8188`
-   - Prod: `comfyui-test:8188`
+   - Prod: `comfyui-prod:8188`
 3. **檔案路徑**: 確保 `COMFYUI_DATA_DIR` 路徑正確
 4. **Network**: 確保在正確的 Docker network (`comfyui_data_comfyui_network`)
 
