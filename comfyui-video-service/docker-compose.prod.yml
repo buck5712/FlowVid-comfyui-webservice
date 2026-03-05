@@ -30,9 +30,9 @@ services:
       - ${COMFYUI_PROD_DATA_DIR}/output:/app/comfyui_output:ro
     environment:
       # ComfyUI Backend
-      - COMFYUI_URL=http://comfyui-test:8188
+      - COMFYUI_URL=http://comfyui-prod:8188
       - COMFYUI_PUBLIC_URL=${COMFYUI_PUBLIC_URL:-http://localhost:8190}
-      - COMFYUI_WS_URL=ws://comfyui-test:8188/ws
+      - COMFYUI_WS_URL=ws://comfyui-prod:8188/ws
       # API Settings
       - API_HOST=0.0.0.0
       - API_PORT=8096

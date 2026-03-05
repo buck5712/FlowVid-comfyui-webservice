@@ -74,7 +74,7 @@ AI 影片生成平台，基於 ComfyUI 引擎，提供 Animate Dance 和 Human D
 │  │  │ /app/comfyui_output│  │   │  │ /app/comfyui_output   │  │   │
 │  │  └────────┬───────────┘  │   │  └────────┬─────────────┘  │   │
 │  │           │              │   │           │                │   │
-│  │           │comfyui-dev   │   │           │comfyui-test    │   │
+│  │           │comfyui-dev   │   │           │comfyui-prod    │   │
 │  │           │:8188         │   │           │:8188           │   │
 │  │           ▼              │   │           ▼                │   │
 │  │  Engine :8189            │   │  Engine :8190              │   │
@@ -106,7 +106,7 @@ AI 影片生成平台，基於 ComfyUI 引擎，提供 Animate Dance 和 Human D
 | 服務 | 端口 | 用途 | 連接到 |
 |------|------|------|--------|
 | Dev Service | 8096 | 開發測試 API | Dev Engine (comfyui-dev:8188) |
-| Prod Service | 8097 | 生產環境 API | Prod Engine (comfyui-test:8188) |
+| Prod Service | 8097 | 生產環境 API | Prod Engine (comfyui-prod:8188) |
 | Dev Engine | 8189 | ComfyUI 開發環境 | comfyui_dev/ → /root |
 | Prod Engine | 8190 | ComfyUI 生產環境 | comfyui_prod/ → /root |
 | PostgreSQL | 5433 | 使用紀錄 / History | ovi-postgres |
@@ -131,7 +131,7 @@ user/                          （不掛載）                /root/ComfyUI/user
 - **Docker Network**: `comfyui_data_comfyui_network` (192.168.100.0/24)
 - Service 透過 network alias 連接 Engine（不走 host port）：
   - Dev Service → `http://comfyui-dev:8188`
-  - Prod Service → `http://comfyui-test:8188`
+  - Prod Service → `http://comfyui-prod:8188`
 - Service 連接 DB/Auth（同一 network）：
   - PostgreSQL → `postgresql://ovi_user:***@ovi-postgres:5432/ovi_db`
   - Keycloak → `http://ovi-keycloak:8080`

@@ -18,7 +18,7 @@ comfyui-engine/
 
 ### Production Engine (comfyui-prod-engine)
 - **Port**: 8190 (host) → 8188 (container)
-- **Network Alias**: `comfyui-prod`, `comfyui-test`
+- **Network Alias**: `comfyui-prod`
 - **Dockerfile**: `Dockerfile`
 - **用途**: 生產環境使用，穩定版本
 
@@ -180,7 +180,7 @@ rsync -av /path/to/comfyui_prod/custom_nodes/ /path/to/comfyui_dev/custom_nodes/
 - **Gateway**: 192.168.100.1
 
 Network Aliases:
-- Production: `comfyui-prod`, `comfyui-test` (向後兼容)
+- Production: `comfyui-prod`
 - Dev: `comfyui-dev`
 
 ## ⚠️ 注意事項

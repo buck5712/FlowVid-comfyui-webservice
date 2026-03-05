@@ -419,7 +419,7 @@ docker run --rm --gpus all nvidia/cuda:12.4.1-base-ubuntu22.04 nvidia-smi
 **A**: 
 確認環境變數設定正確：
 - Dev Service → `COMFYUI_URL=http://comfyui-dev:8188`
-- Prod Service → `COMFYUI_URL=http://comfyui-test:8188`
+- Prod Service → `COMFYUI_URL=http://comfyui-prod:8188`
 
 重新創建 container:
 ```bash
