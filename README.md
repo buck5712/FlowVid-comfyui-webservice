@@ -55,59 +55,86 @@ AI 影片生成平台，基於 ComfyUI 引擎，提供 Animate Dance 和 Human D
 ### 整體架構圖
 
 ```
-┌─────────────────────────────────────────────────────────────┐
-│                    Host Machine (192.168.7.212)             │
-├─────────────────────────────────────────────────────────────┤
-│                                                               │
-│  ┌─────────────────────┐         ┌─────────────────────┐   │
-│  │  Dev Service        │         │  Prod Service       │   │
-│  │  :8096              │         │  :8097              │   │
-│  │  ┌───────────────┐  │         │  ┌───────────────┐  │   │
-│  │  │ FastAPI       │  │         │  │ FastAPI       │  │   │
-│  │  │ + Frontend    │  │         │  │ + Frontend    │  │   │
-│  │  │ + Workflows   │  │         │  │ + Workflows   │  │   │
-│  │  └───────┬───────┘  │         │  └───────┬───────┘  │   │
-│  └──────────┼──────────┘         └──────────┼──────────┘   │
-│             │                               │               │
-│             │ comfyui-dev:8188              │ comfyui-test:8188
-│             ▼                               ▼               │
-│  ┌──────────────────────┐      ┌──────────────────────┐   │
-│  │  Dev Engine          │      │  Prod Engine         │   │
-│  │  :8189               │      │  :8190               │   │
-│  │  ┌────────────────┐  │      │  ┌────────────────┐  │   │
-│  │  │ ComfyUI Core   │  │      │  │ ComfyUI Core   │  │   │
-│  │  │ Custom Nodes   │  │      │  │ Custom Nodes   │  │   │
-│  │  └────────────────┘  │      │  └────────────────┘  │   │
-│  └──────────┬───────────┘      └──────────┬───────────┘   │
-│             │                              │               │
-│             ▼                              ▼               │
-│  ┌──────────────────────────────────────────────────────┐  │
-│  │              Data Layer (File System)                │  │
-│  │  ┌──────────────────┐    ┌──────────────────┐       │  │
-│  │  │ comfyui_dev/     │    │ comfyui_prod/    │       │  │
-│  │  │ - ComfyUI/       │    │ - ComfyUI/       │       │  │
-│  │  │ - custom_nodes/  │    │ - custom_nodes/  │       │  │
-│  │  │ - models/        │◄───┤ (shared models)  │       │  │
-│  │  │ - input/output/  │    │ - input/output/  │       │  │
-│  │  └──────────────────┘    └──────────────────┘       │  │
-│  └──────────────────────────────────────────────────────┘  │
-└─────────────────────────────────────────────────────────────┘
+┌────────────────────────────────────────────────────────────────────┐
+│                     Host Machine (192.168.7.212)                   │
+│                                                                    │
+│  ┌─ Infra (共用) ───────────────────────────────────────────────┐  │
+│  │  ovi-postgres :5433    ← PostgreSQL（使用紀錄 / history）     │  │
+│  │  ovi-keycloak :8084    ← Keycloak（身份認證 / SSO）           │  │
+│  └──────────────────────────────────────────────────────────────┘  │
+│                                                                    │
+│  ┌─ Dev ────────────────────┐   ┌─ Prod ───────────────────────┐   │
+│  │                          │   │                              │   │
+│  │  Video Service :8096     │   │  Video Service :8097         │   │
+│  │  ┌────────────────────┐  │   │  ┌────────────────────────┐  │   │
+│  │  │ FastAPI + Frontend │  │   │  │ FastAPI + Frontend     │  │   │
+│  │  │ Workflow Templates │  │   │  │ Workflow Templates     │  │   │
+│  │  │                    │  │   │  │                        │  │   │
+│  │  │ /app/comfyui_input │──┤   │  │ /app/comfyui_input    │──┤   │
+│  │  │ /app/comfyui_output│  │   │  │ /app/comfyui_output   │  │   │
+│  │  └────────┬───────────┘  │   │  └────────┬─────────────┘  │   │
+│  │           │              │   │           │                │   │
+│  │           │comfyui-dev   │   │           │comfyui-test    │   │
+│  │           │:8188         │   │           │:8188           │   │
+│  │           ▼              │   │           ▼                │   │
+│  │  Engine :8189            │   │  Engine :8190              │   │
+│  │  ┌────────────────────┐  │   │  ┌────────────────────┐    │   │
+│  │  │ ComfyUI Core       │  │   │  │ ComfyUI Core       │    │   │
+│  │  │ Custom Nodes       │  │   │  │ Custom Nodes       │    │   │
+│  │  │ /root/ComfyUI/     │  │   │  │ /root/ComfyUI/     │    │   │
+│  │  └────────┬───────────┘  │   │  └────────┬───────────┘    │   │
+│  └───────────┼──────────────┘   └───────────┼────────────────┘   │
+│              │                              │                    │
+│              ▼                              ▼                    │
+│  ┌───────────────────────────────────────────────────────────┐   │
+│  │                  Data Layer (Volume Mounts)               │   │
+│  │                                                           │   │
+│  │  comfyui_dev/                comfyui_prod/                │   │
+│  │  ├── ComfyUI/                ├── ComfyUI/                 │   │
+│  │  │   ├── input/  ◄──(rw)── Service 寫入圖片/影片           │   │
+│  │  │   ├── output/ ──(ro)──► Service 讀取生成結果            │   │
+│  │  │   ├── models/             │   ├── models/ (ro 共享 dev)│   │
+│  │  │   └── custom_nodes/       │   └── custom_nodes/        │   │
+│  │  ├── models/                 ├── models/ (ro 共享 dev)    │   │
+│  │  └── .local/                 └── .local/                  │   │
+│  └───────────────────────────────────────────────────────────┘   │
+└──────────────────────────────────────────────────────────────────┘
 ```
 
 ### 服務端口
 
 | 服務 | 端口 | 用途 | 連接到 |
 |------|------|------|--------|
-| Dev Service | 8096 | 開發測試 API | Dev Engine (8189) |
-| Prod Service | 8097 | 生產環境 API | Prod Engine (8190) |
-| Dev Engine | 8189 | ComfyUI 開發環境 | comfyui_dev/ |
-| Prod Engine | 8190 | ComfyUI 生產環境 | comfyui_prod/ |
+| Dev Service | 8096 | 開發測試 API | Dev Engine (comfyui-dev:8188) |
+| Prod Service | 8097 | 生產環境 API | Prod Engine (comfyui-test:8188) |
+| Dev Engine | 8189 | ComfyUI 開發環境 | comfyui_dev/ → /root |
+| Prod Engine | 8190 | ComfyUI 生產環境 | comfyui_prod/ → /root |
+| PostgreSQL | 5433 | 使用紀錄 / History | ovi-postgres |
+| Keycloak | 8084 | 身份認證 / SSO | ovi-keycloak |
 
-### Network Aliases
+### 檔案路徑對應（Service ↔ Engine ↔ Host）
 
-- **Dev Engine**: `comfyui-dev`
-- **Prod Engine**: `comfyui-prod`, `comfyui-test` (向後兼容)
-- **Network**: `comfyui_data_comfyui_network` (192.168.100.0/24)
+以 Dev 環境為例，Service 上傳檔案後 Engine 能直接讀取，因為它們掛載同一個 host 目錄：
+
+```
+Host (comfyui_dev/ComfyUI/)    Service Container        Engine Container
+─────────────────────────────  ───────────────────────  ─────────────────
+input/                     ←→  /app/comfyui_input (rw)  /root/ComfyUI/input/
+output/                    ←→  /app/comfyui_output (ro) /root/ComfyUI/output/
+models/                        （不掛載）                /root/ComfyUI/models/
+custom_nodes/                  （不掛載）                /root/ComfyUI/custom_nodes/
+user/                          （不掛載）                /root/ComfyUI/user/
+```
+
+### Network 與 Container 間通訊
+
+- **Docker Network**: `comfyui_data_comfyui_network` (192.168.100.0/24)
+- Service 透過 network alias 連接 Engine（不走 host port）：
+  - Dev Service → `http://comfyui-dev:8188`
+  - Prod Service → `http://comfyui-test:8188`
+- Service 連接 DB/Auth（同一 network）：
+  - PostgreSQL → `postgresql://ovi_user:***@ovi-postgres:5432/ovi_db`
+  - Keycloak → `http://ovi-keycloak:8080`
 
 ## 🚀 快速開始
 
@@ -264,16 +291,6 @@ docker compose up -d
 2. 確認資料目錄存在
 3. 查看 container 日誌：`docker logs <container-name>`
 
-### Custom Nodes 載入失敗
-1. 檢查 Python 依賴是否安裝
-2. 查看 ComfyUI 日誌
-3. 確認 custom nodes 版本相容性
-
-### 任務執行失敗
-1. 檢查 workflow JSON 格式
-2. 確認 models 已下載
-3. 查看 ComfyUI engine 日誌
-
 ### Dev 和 Prod 環境混淆
 - Dev Service (8096) → Dev Engine (8189)
 - Prod Service (8097) → Prod Engine (8190)
@@ -286,21 +303,3 @@ docker compose up -d
 - [部署指南](DEPLOYMENT.md)
 - [Models 和 Custom Nodes 清單](MODELS.md)
 
-## 🔐 安全注意事項
-
-1. **環境變數**: `.env` 檔案包含敏感資訊，不要提交到 git
-2. **Keycloak Secret**: 妥善保管 `KEYCLOAK_CLIENT_SECRET`
-3. **Database**: 生產環境使用強密碼
-4. **Network**: 適當設定防火牆規則
-
-## 📝 授權
-
-請根據專案需求添加授權資訊。
-
-## 🤝 貢獻
-
-歡迎提交 Issue 和 Pull Request。
-
-## 📧 聯絡方式
-
-請根據專案需求添加聯絡資訊。
