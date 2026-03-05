@@ -27,20 +27,24 @@ AI 影片生成平台，基於 ComfyUI 引擎，提供 Animate Dance 和 Human D
 │   ├── ComfyUI/                 # ComfyUI 主程式
 │   │   ├── main.py
 │   │   ├── models/              # AI Models（不納入 git，檔案過大）
+│   │   ├── custom_nodes/        # Custom nodes（納入 git）
 │   │   ├── input/
 │   │   ├── output/
 │   │   └── user/                # User workflows
-│   ├── custom_nodes/            # Custom nodes（納入 git）
+│   ├── .local/                  # 舊版前端套件（納入 git，覆蓋 image 內新版）
+│   ├── custom_nodes/            # Custom nodes 備份（納入 git）
 │   └── models/                  # 額外的 models 目錄（不納入 git）
 │
 ├── comfyui_prod/                # Prod 環境資料目錄
 │   ├── ComfyUI/
 │   │   ├── main.py
 │   │   ├── models/              # 與 dev 共享（不納入 git）
+│   │   ├── custom_nodes/        # Custom nodes（納入 git）
 │   │   ├── input/
 │   │   ├── output/
 │   │   └── user/                # User workflows
-│   ├── custom_nodes/            # Custom nodes（納入 git）
+│   ├── .local/                  # 舊版前端套件（與 dev 一致）
+│   ├── custom_nodes/            # Custom nodes 備份（納入 git）
 │   └── models/                  # 與 dev 共享（不納入 git）
 │
 └── DEPLOYMENT.md                # 部署指南
@@ -203,20 +207,20 @@ Workflow 模板位於 `comfyui-video-service/workflow-templates/`:
 ### 同步 Dev 和 Prod 環境
 
 ```bash
-# 同步 custom nodes
-rsync -av ~/comfyui_prod/custom_nodes/ ~/comfyui_dev/custom_nodes/
+# 同步 custom nodes（在專案根目錄執行）
+rsync -av comfyui_prod/custom_nodes/ comfyui_dev/custom_nodes/
 
 # 同步 workflows
-rsync -av ~/comfyui_prod/ComfyUI/user/default/workflows/ \
-          ~/comfyui_dev/ComfyUI/user/default/workflows/
+rsync -av comfyui_prod/ComfyUI/user/default/workflows/ \
+          comfyui_dev/ComfyUI/user/default/workflows/
 ```
 
 ## 📦 Models 管理
 
 ### Models 位置
 
-- Dev: `~/comfyui_dev/models/`
-- Prod: `~/comfyui_prod/models/` (共享 dev 的 models)
+- Dev: `comfyui_dev/models/`（相對於專案根目錄）
+- Prod: `comfyui_prod/models/`（共享 dev 的 models）
 
 ### 新增 Models
 
@@ -229,10 +233,11 @@ rsync -av ~/comfyui_prod/ComfyUI/user/default/workflows/ \
 ### 更新 ComfyUI
 
 ```bash
-cd ~/comfyui_dev/ComfyUI
+# 在專案根目錄執行
+cd comfyui_dev/ComfyUI
 git pull
 
-cd ~/comfyui_prod/ComfyUI
+cd ../../comfyui_prod/ComfyUI
 git pull
 ```
 
@@ -247,10 +252,10 @@ docker compose up -d
 ### 備份重要資料
 
 建議定期備份：
-- `~/comfyui_*/custom_nodes/`
-- `~/comfyui_*/ComfyUI/user/`
+- `comfyui_*/custom_nodes/`
+- `comfyui_*/ComfyUI/user/`
 - Workflow templates
-- 環境變數檔案
+- 環境變數檔案（`.env`）
 
 ## 🐛 故障排除
 
@@ -280,7 +285,6 @@ docker compose up -d
 - [Video Service README](comfyui-video-service/README.md)
 - [部署指南](DEPLOYMENT.md)
 - [Models 和 Custom Nodes 清單](MODELS.md)
-- [交接檢查清單](CHECKLIST.md)
 
 ## 🔐 安全注意事項
 

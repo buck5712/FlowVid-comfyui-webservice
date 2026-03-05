@@ -147,10 +147,10 @@ nano .env
 
 編輯 `.env`:
 ```bash
-# 設定你的實際路徑（使用絕對路徑）
-# 範例：如果專案在 /home/user/comfyui-platform
-COMFYUI_PROD_DIR=/home/user/comfyui-platform/comfyui_prod
-COMFYUI_DEV_DIR=/home/user/comfyui-platform/comfyui_dev
+# 設定你的實際路徑（必須使用絕對路徑）
+# 範例：如果專案 clone 到 /opt/comfyui/animate_dance
+COMFYUI_PROD_DIR=/opt/comfyui/animate_dance/comfyui_prod
+COMFYUI_DEV_DIR=/opt/comfyui/animate_dance/comfyui_dev
 ```
 
 ### Video Service 配置
@@ -163,18 +163,19 @@ nano .env
 
 編輯 `.env`:
 ```bash
-# Dev 環境（使用絕對路徑）
-# 範例：如果專案在 /home/user/comfyui-platform
-COMFYUI_DATA_DIR=/home/user/comfyui-platform/comfyui_dev/ComfyUI
+# Dev 環境（必須使用絕對路徑）
+# 範例：如果專案 clone 到 /opt/comfyui/animate_dance
+COMFYUI_DATA_DIR=/opt/comfyui/animate_dance/comfyui_dev/ComfyUI
 
 # Prod 環境（用於 docker-compose.prod.yml）
-COMFYUI_PROD_DATA_DIR=/home/user/comfyui-platform/comfyui_prod/ComfyUI
+COMFYUI_PROD_DATA_DIR=/opt/comfyui/animate_dance/comfyui_prod/ComfyUI
 
 # 設定你的伺服器 IP
-COMFYUI_PUBLIC_URL=http://YOUR_SERVER_IP:8190
+# ⚠ Dev 用 8189，Prod 用 8190
+COMFYUI_PUBLIC_URL=http://YOUR_SERVER_IP:8189
 
 # Keycloak Secret（從 Keycloak Admin Console 獲取）
-KEYCLOAK_CLIENT_SECRET=your_secret_here
+KEYCLOAK_CLIENT_SECRET=<YOUR_KEYCLOAK_CLIENT_SECRET>
 ```
 
 ## 啟動服務
@@ -337,16 +338,16 @@ docker stats
 1. **定期備份資料**
 ```bash
 #!/bin/bash
-# backup.sh
+# backup.sh — 在專案根目錄執行
 
 BACKUP_DIR="/backup/comfyui_$(date +%Y%m%d)"
 mkdir -p $BACKUP_DIR
 
 # 備份 custom nodes
-rsync -av /data/comfyui_prod/custom_nodes/ $BACKUP_DIR/custom_nodes/
+rsync -av comfyui_prod/custom_nodes/ $BACKUP_DIR/custom_nodes/
 
 # 備份 workflows
-rsync -av /data/comfyui_prod/ComfyUI/user/ $BACKUP_DIR/user/
+rsync -av comfyui_prod/ComfyUI/user/ $BACKUP_DIR/user/
 
 # 備份環境變數（注意安全性）
 cp comfyui-video-service/.env $BACKUP_DIR/.env.backup
@@ -371,6 +372,16 @@ docker logs <container-name>
 - 環境變數路徑錯誤
 - 資料目錄不存在
 - 權限問題
+
+### Q: 前端顯示 `Loading aborted due to error reloading workflow data`？
+
+**A**: 這通常是因為 `.local/` 目錄缺失，導致容器使用了 Docker image 內的新版前端。
+新版前端與缺少 `comfyui-workflow-templates` 不相容。
+
+解決方式：確認 git pull 後 `comfyui_dev/.local/` 和 `comfyui_prod/.local/` 目錄存在。
+```bash
+ls comfyui_dev/.local/lib/python3.12/site-packages/comfyui_frontend_package/
+```
 
 ### Q: Custom Nodes 載入失敗？
 
@@ -430,24 +441,27 @@ docker system prune -a
 ### 更新 ComfyUI
 
 ```bash
-cd /data/comfyui_dev/ComfyUI
+# 在專案根目錄執行
+cd comfyui_dev/ComfyUI
 git pull
 
-cd /data/comfyui_prod/ComfyUI
+cd ../../comfyui_prod/ComfyUI
 git pull
 
 # 重啟 engines
+cd ../../comfyui/comfyui-engine
 docker compose restart
 ```
 
 ### 更新 Custom Nodes
 
 ```bash
-cd /data/comfyui_dev/custom_nodes/<node-name>
+# 在專案根目錄執行
+cd comfyui_dev/custom_nodes/<node-name>
 git pull
 
 # 如有新依賴，更新 Dockerfile 並重建
-cd comfyui/comfyui-engine
+cd ../../comfyui/comfyui-engine
 docker compose build
 docker compose up -d
 ```
