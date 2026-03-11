@@ -1,0 +1,2 @@
+# 此目錄供 docker-compose.infra.yml 使用
+# postgres_data/、keycloak_data/ 由 Docker 首次 up 時建立，已列入 .gitignore

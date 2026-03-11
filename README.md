@@ -101,14 +101,14 @@ AI 影片生成平台，基於 ComfyUI 引擎，提供 Animate Dance 和 Human D
 └──────────────────────────────────────────────────────────────────┘
 ```
 
-### 服務端口
+### Port 分配表
 
 | 服務 | 端口 | 用途 | 連接到 |
 |------|------|------|--------|
-| Dev Service | 8096 | 開發測試 API | Dev Engine (comfyui-dev:8188) |
-| Prod Service | 8097 | 生產環境 API | Prod Engine (comfyui-prod:8188) |
-| Dev Engine | 8189 | ComfyUI 開發環境 | comfyui_dev/ → /root |
-| Prod Engine | 8190 | ComfyUI 生產環境 | comfyui_prod/ → /root |
+| Dev Video Service | 8096 | 開發測試 WebUI | Dev Engine (comfyui-dev:8188) |
+| Prod Video Service | 8097 | 生產環境 WebUI | Prod Engine (comfyui-prod:8188) |
+| Dev Comfyui Engine | 8189 | ComfyUI 開發環境 | comfyui_dev/ → /root |
+| Prod Comfyui Engine | 8190 | ComfyUI 生產環境 | comfyui_prod/ → /root |
 | PostgreSQL | 5433 | 使用紀錄 / History | ovi-postgres |
 | Keycloak | 8084 | 身份認證 / SSO | ovi-keycloak |
 
@@ -184,6 +184,11 @@ cp .env.example .env
 
 ### 4. 啟動服務
 
+若為**新機器**且尚未有 Keycloak、PostgreSQL，請先在專案根目錄執行：  
+`docker network create comfyui_data_comfyui_network`（若不存在）  
+`docker compose -f docker-compose.infra.yml up -d`  
+詳見 [DEPLOYMENT.md](DEPLOYMENT.md)「新機器或缺少 Keycloak/PostgreSQL 時」。
+
 ```bash
 # 啟動 ComfyUI Engines
 cd comfyui/comfyui-engine
@@ -213,6 +218,270 @@ docker compose -f docker-compose.prod.yml up -d  # Prod (8097)
 - 生成人物跳舞影片
 - 更穩定的人物動作
 - 建議圖片尺寸：720 × 1280 (9:16)
+
+## 📡 API Guidance
+
+### Video Service API
+
+Dev 和 Prod 跑的是**同一套程式碼**（Unified Service），差異僅在於後端連接的 ComfyUI Engine 不同：
+
+| 環境 | Base URL | 對應 Engine |
+|------|----------|-------------|
+| Dev | `http://<YOUR_IP>:8096` | Dev Engine :8189 |
+| Prod | `http://<YOUR_IP>:8097` | Prod Engine :8190 |
+
+**Content-Type**: `multipart/form-data`（generate 端點使用 File + Form upload）
+
+**認證方式**: JWT（JSON Web Token），透過 Keycloak 取得使用者 Token
+
+```
+Header: { "Authorization": "Bearer <keycloak_token>" }
+```
+
+> 以下範例以 Dev（:8096）為例，Prod 將 port 換為 8097 即可。
+
+---
+
+#### 影片生成端點
+
+| Method | Endpoint | Service | Description |
+|--------|----------|---------|-------------|
+| POST | `/api/v1/generate` | Animate Dance | 靜態圖 + 參考角色 + 舞蹈影片 → 跳舞影片 |
+| POST | `/api/steadydancer/generate` | SteadyDancer | 人物圖 + 舞蹈影片 → 穩定跳舞影片 |
+| POST | `/api/generate` | Ovi | 影像 → 含音訊的影片生成 |
+
+#### 任務查詢 / 結果端點（通用，所有 service 共享）
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/status/{task_id}` | 查詢指定任務的狀態與進度 |
+| GET | `/api/result/{task_id}` | 取得已完成任務的影片結果 |
+| GET | `/api/tasks` | 列出當前使用者的所有任務（Active + DB History） |
+| GET | `/api/queue` | 取得 ComfyUI 佇列狀態（running / pending） |
+| GET | `/api/view?filename=&subfolder=&type=` | 預覽影片（代理 ComfyUI，無需認證） |
+| GET | `/api/download/{task_id}/video?filename=` | 下載影片（記錄下載統計） |
+| GET | `/health` | 健康檢查 |
+
+> `/api/v1/queue` 和 `/api/v1/status/{task_id}` 是 `/api/queue` 和 `/api/status/{task_id}` 的 alias，行為完全相同。
+
+---
+
+#### POST `/api/v1/generate` — Animate Dance
+
+<details>
+<summary>參數說明與範例</summary>
+
+| Parameter | Type | Required | Default | Description |
+|-----------|------|----------|---------|-------------|
+| image_file | file | ✅ | — | 背景影像檔案 |
+| reference_file | file | ✅ | — | 參考角色影像檔案 |
+| video_file | file | ✅ | — | 參考跳舞影片檔案 |
+| prompt | string | ❌ | `"A girl is dancing"` | 影片生成提示詞 |
+| negative_prompt | string | ❌ | （長文本） | 負面提示詞 |
+| frame_rate | int | ❌ | `24` | 輸出影片 FPS |
+| workflow_template | string | ❌ | `"wan-animate"` | Workflow 模板名稱 |
+
+```bash
+curl -X POST http://<YOUR_IP>:8096/api/v1/generate \
+  -H "Authorization: Bearer <token>" \
+  -F "image_file=@dancer.png" \
+  -F "reference_file=@reference.png" \
+  -F "video_file=@dance_motion.mp4" \
+  -F "prompt=A girl is dancing gracefully" \
+  -F "frame_rate=30"
+```
+
+</details>
+
+#### POST `/api/steadydancer/generate` — SteadyDancer
+
+<details>
+<summary>參數說明與範例</summary>
+
+| Parameter | Type | Required | Default | Description |
+|-----------|------|----------|---------|-------------|
+| image_file | file | ✅ | — | 人物影像檔案 |
+| video_file | file | ✅ | — | 參考跳舞影片檔案 |
+| prompt | string | ❌ | `"Human is dancing."` | 影片生成提示詞 |
+| negative_prompt | string | ❌ | （長文本） | 負面提示詞 |
+| frame_rate | int | ❌ | `30` | 輸出影片 FPS |
+| seed | int | ❌ | `null` | 隨機種子（可重現結果） |
+
+```bash
+curl -X POST http://<YOUR_IP>:8096/api/steadydancer/generate \
+  -H "Authorization: Bearer <token>" \
+  -F "image_file=@person.png" \
+  -F "video_file=@dance.mp4" \
+  -F "prompt=Human is dancing." \
+  -F "frame_rate=30"
+```
+
+</details>
+
+#### POST `/api/generate` — Ovi
+
+<details>
+<summary>參數說明與範例</summary>
+
+| Parameter | Type | Required | Default | Description |
+|-----------|------|----------|---------|-------------|
+| image_file | file | ✅ | — | 輸入影像檔案 |
+| positive_prompt | string | ❌ | （預設文本） | 正面提示詞 |
+| negative_prompt | string | ❌ | （預設文本） | 負面提示詞 |
+| audio_positive_prompt | string | ❌ | （預設文本） | 音訊正面提示詞 |
+| audio_negative_prompt | string | ❌ | （預設文本） | 音訊負面提示詞 |
+| num_frames | int | ❌ | `241` | 輸出幀數 |
+| audio_length | int | ❌ | `300` | 音訊長度 |
+| frame_rate | int | ❌ | `24` | 輸出影片 FPS |
+| seed | int | ❌ | `null` | 隨機種子 |
+| width | int | ❌ | `960` | 輸出寬度 |
+| height | int | ❌ | `960` | 輸出高度 |
+
+```bash
+curl -X POST http://<YOUR_IP>:8096/api/generate \
+  -H "Authorization: Bearer <token>" \
+  -F "image_file=@input.png" \
+  -F "positive_prompt=A person speaking" \
+  -F "frame_rate=24"
+```
+
+</details>
+
+---
+
+#### Response 格式
+
+<details>
+<summary>TaskResponse — 提交任務後回傳</summary>
+
+```json
+{
+  "task_id": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
+  "status": "pending",
+  "message": "Task submitted successfully"
+}
+```
+
+</details>
+
+<details>
+<summary>StatusResponse — GET /api/status/{task_id}</summary>
+
+`status` 值為 `"pending"` | `"running"` | `"completed"` | `"error"`
+
+```json
+{
+  "task_id": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
+  "status": "running",
+  "progress": 45.0,
+  "result": null,
+  "queue_position": 2,
+  "tasks_ahead": 1
+}
+```
+
+當 `status` 為 `"completed"` 時，`result` 會包含影片資訊：
+
+```json
+{
+  "result": {
+    "success": true,
+    "videos": [
+      {"filename": "output.mp4", "subfolder": "", "type": "output", "url": "/api/view?filename=output.mp4&type=output"}
+    ]
+  }
+}
+```
+
+</details>
+
+<details>
+<summary>ResultResponse — GET /api/result/{task_id}</summary>
+
+```json
+{
+  "task_id": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
+  "status": "completed",
+  "videos": [
+    {
+      "filename": "output_001.mp4",
+      "subfolder": "",
+      "type": "output",
+      "format": "mp4",
+      "url": "/api/view?filename=output_001.mp4&type=output"
+    }
+  ],
+  "outputs": {}
+}
+```
+
+</details>
+
+<details>
+<summary>QueueInfoResponse — GET /api/queue</summary>
+
+```json
+{
+  "success": true,
+  "running_count": 1,
+  "pending_count": 1,
+  "running_tasks": [{"queue_number": 0, "prompt_id": "abc-123"}],
+  "pending_tasks": [{"queue_number": 1, "prompt_id": "def-456", "position": 1}]
+}
+```
+
+</details>
+
+<details>
+<summary>TasksResponse — GET /api/tasks</summary>
+
+回傳當前使用者的 Active Tasks（記憶體）+ History Tasks（資料庫），依 `created_at` 倒序排列。
+
+`service_name` 值為 `"wan-animate"` | `"steadydancer"` | `"ovi-t2v"`
+
+```json
+{
+  "tasks": [
+    {
+      "task_id": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
+      "status": "completed",
+      "progress": 100,
+      "created_at": "2025-12-09T07:46:33.219463",
+      "service_name": "wan-animate"
+    },
+    {
+      "task_id": "yyyyyyyy-yyyy-yyyy-yyyy-yyyyyyyyyyyy",
+      "status": "pending",
+      "progress": 0,
+      "created_at": "2025-12-09T08:10:00.000000",
+      "service_name": "steadydancer"
+    }
+  ]
+}
+```
+
+</details>
+
+---
+
+### ComfyUI Engine API
+
+可參考官方 API 文件：[ComfyUI server.py](https://github.com/comfyanonymous/ComfyUI/blob/master/server.py)
+
+| 環境 | Base URL |
+|------|----------|
+| Dev | `http://<YOUR_IP>:8189` |
+| Prod | `http://<YOUR_IP>:8190` |
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| POST | `/prompt` | 提交 workflow JSON 到 ComfyUI 執行 |
+| GET | `/history/` | 列出所有任務歷史 |
+| GET | `/history/{prompt_id}` | 查詢指定任務是否在歷史中 |
+| GET | `/queue` | 獲得正在執行及等待中的任務 |
+| GET | `/view?filename=&subfolder=&type=` | 預覽 / 取得影片結果 |
+
+> **注意**: ComfyUI Engine API 無需 JWT 認證，通常只由 Video Service 內部呼叫。外部使用者應透過 Video Service API 操作。
 
 ## 🔧 開發指南
 

@@ -1,0 +1,55 @@
+# =============================================================================
+# Infra only: Keycloak + PostgreSQL
+# =============================================================================
+# 用途：新機器或 Keycloak/PostgreSQL 遺失時，用此 compose 啟動共用基礎服務。
+# 與 Engine、Video Service 無關；平時若已有 ovi-keycloak / ovi-postgres 在跑，無需執行。
+#
+# 使用方式（在專案根目錄）：
+#   docker network create comfyui_data_comfyui_network   # 若尚未存在
+#   docker compose -f docker-compose.infra.yml up -d
+#
+# 資料目錄：./infra/postgres_data、./infra/keycloak_data（相對於專案根目錄；首次 up 時 Docker 會自動建立）
+# =============================================================================
+
+version: '3.8'
+
+services:
+  ovi-postgres:
+    image: postgres:15
+    container_name: ovi-postgres
+    ports:
+      - "5433:5432"
+    environment:
+      - POSTGRES_USER=ovi_user
+      - POSTGRES_PASSWORD=ovi_password
+      - POSTGRES_DB=ovi_db
+    volumes:
+      - ./infra/postgres_data:/var/lib/postgresql/data
+    networks:
+      - comfyui_network
+    restart: unless-stopped
+
+  ovi-keycloak:
+    image: quay.io/keycloak/keycloak:24.0
+    container_name: ovi-keycloak
+    ports:
+      - "8084:8080"
+    environment:
+      - KEYCLOAK_ADMIN=admin
+      - KEYCLOAK_ADMIN_PASSWORD=admin
+      - KC_PROXY=edge
+      - KC_HOSTNAME_STRICT=false
+      - KC_HOSTNAME_URL=https://keycloak.owgps.net
+      - KC_HOSTNAME_ADMIN_URL=https://keycloak.owgps.net
+      - KC_HTTP_ENABLED=true
+    command: start-dev
+    volumes:
+      - ./infra/keycloak_data:/opt/keycloak/data
+    networks:
+      - comfyui_network
+    restart: unless-stopped
+
+networks:
+  comfyui_network:
+    external: true
+    name: comfyui_data_comfyui_network
