@@ -19,3 +19,7 @@ comfyui_dev/ComfyUI/models/
 comfyui_prod/models/
 comfyui_prod/ComfyUI/models/
 
+# Infra 資料目錄（docker-compose.infra.yml 使用，不納入版控）
+infra/postgres_data/
+infra/keycloak_data/
+

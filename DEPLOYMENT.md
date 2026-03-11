@@ -180,6 +180,28 @@ KEYCLOAK_CLIENT_SECRET=<YOUR_KEYCLOAK_CLIENT_SECRET>
 
 ## 啟動服務
 
+### 新機器或缺少 Keycloak/PostgreSQL 時：先啟動 Infra
+
+若為全新環境或尚未有 `ovi-keycloak`、`ovi-postgres`，需先啟動共用基礎服務（Keycloak + PostgreSQL），再啟動 Engine 與 Video Service。
+
+```bash
+# 在專案根目錄執行
+cd /path/to/comfyui-platform
+
+# 1. 建立 Docker network（若尚未存在）
+docker network create comfyui_data_comfyui_network
+
+# 2. 啟動 Infra（Keycloak + PostgreSQL）
+docker compose -f docker-compose.infra.yml up -d
+
+# 3. 確認服務正常
+docker ps
+# 應看到 ovi-postgres (port 5433)、ovi-keycloak (port 8084)
+```
+
+資料會寫入 `infra/postgres_data`、`infra/keycloak_data`（首次執行時自動建立，已列入 .gitignore）。  
+之後照下方「開發環境」或「生產環境」步驟啟動 Engine 與 Video Service 即可。
+
 ### 開發環境
 
 ```bash
